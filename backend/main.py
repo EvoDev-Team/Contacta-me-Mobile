@@ -21,6 +21,8 @@ from backend.usuarios import router as usuarios_router
 from backend.auth import router as auth_router
 from backend.agenda import router as agenda_router
 from backend.lealtad import router as lealtad_router
+from backend.consumidor import router as consumidor_router
+from backend.admin import router as admin_router
 
 # =============================================================================
 # 3. PATRÓN DE DISEÑO: APPLICATION FACTORY / MODULAR CONFIGURATOR
@@ -43,6 +45,8 @@ def configurar_rutas(aplicacion: FastAPI):
     aplicacion.include_router(auth_router.router)
     aplicacion.include_router(agenda_router.router)
     aplicacion.include_router(lealtad_router.router)
+    aplicacion.include_router(consumidor_router.router)
+    aplicacion.include_router(admin_router.router)
 
 def crear_aplicacion() -> FastAPI:
     """Fábrica principal que ensambla y devuelve la aplicación FastAPI lista."""

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Header
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
@@ -10,25 +10,15 @@ from backend.auth.security import (
     create_refresh_token,
     decode_token,
 )
+from backend.auth.dependencies import (
+    calcular_rol,
+    obtener_id_desde_token,
+)
 
 router = APIRouter(
     prefix="/api/auth",
     tags=["Autenticación"]
 )
-
-
-def obtener_id_desde_token(authorization: str = Header(...)):
-    try:
-        token = authorization.split(" ")[1]
-        payload = decode_token(token)
-        if payload is None:
-            raise HTTPException(status_code=401, detail="Token inválido o expirado")
-        if payload.get("type") != "access":
-            raise HTTPException(status_code=401, detail="Tipo de token inválido")
-        user_id = int(payload.get("sub"))
-        return user_id
-    except (IndexError, TypeError, ValueError):
-        raise HTTPException(status_code=401, detail="Token inválido o no proporcionado")
 
 
 @router.post("/login", response_model=schemas.TokenResponse)
@@ -52,6 +42,7 @@ def iniciar_sesion(credenciales: schemas.LoginRequest, db: Session = Depends(get
     token_data = {"sub": str(usuario_db.id)}
     access_token = create_access_token(data=token_data)
     refresh_token = create_refresh_token(data=token_data)
+    rol = calcular_rol(db, usuario_db)
 
     return {
         "access_token": access_token,
@@ -59,7 +50,8 @@ def iniciar_sesion(credenciales: schemas.LoginRequest, db: Session = Depends(get
         "token_type": "bearer",
         "id_usuario": usuario_db.id,
         "nombre": usuario_db.nombre,
-        "es_admin": usuario_db.es_admin_sistema
+        "es_admin": usuario_db.es_admin_sistema,
+        "rol": rol
     }
 
 
@@ -84,6 +76,7 @@ def refrescar_tokens(request: schemas.RefreshTokenRequest, db: Session = Depends
     token_data = {"sub": str(usuario_db.id)}
     new_access_token = create_access_token(data=token_data)
     new_refresh_token = create_refresh_token(data=token_data)
+    rol = calcular_rol(db, usuario_db)
 
     return {
         "access_token": new_access_token,
@@ -91,5 +84,6 @@ def refrescar_tokens(request: schemas.RefreshTokenRequest, db: Session = Depends
         "token_type": "bearer",
         "id_usuario": usuario_db.id,
         "nombre": usuario_db.nombre,
-        "es_admin": usuario_db.es_admin_sistema
+        "es_admin": usuario_db.es_admin_sistema,
+        "rol": rol
     }

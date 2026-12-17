@@ -37,7 +37,7 @@ Tablas contenidas (10):
 ===============================================================================
 """
 
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Numeric, Boolean, UniqueConstraint
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Numeric, Boolean, UniqueConstraint, CheckConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from backend.core.database import Base
@@ -246,9 +246,30 @@ class Publicacion(Base):
     habilitar_comentarios = Column(Boolean, default=True, nullable=False)
     fecha_publicacion = Column(DateTime, default=datetime.utcnow, nullable=False)
 
+    likes = Column(Integer, default=0, nullable=False)
+    dislikes = Column(Integer, default=0, nullable=False)
+
     negocio = relationship("Negocio")
     oferta = relationship("Oferta")
     comentarios = relationship("Comentario", back_populates="publicacion")
+    reacciones = relationship("PublicacionReaccion", back_populates="publicacion", cascade="all, delete-orphan")
+
+
+class PublicacionReaccion(Base):
+    """Reacción (like/dislike) de un usuario a una publicación."""
+    __tablename__ = "publicaciones_reacciones"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    id_publicacion = Column(Integer, ForeignKey("publicaciones.id"), nullable=False)
+    id_usuario = Column(Integer, ForeignKey("usuarios.id"), nullable=False)
+    tipo_reaccion = Column(String, nullable=False)  # 'like' o 'dislike'
+    fecha_reaccion = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint('id_publicacion', 'id_usuario', name='idx_reaccion_unica'),
+    )
+
+    publicacion = relationship("Publicacion", back_populates="reacciones")
 
 
 class Comentario(Base):
@@ -273,6 +294,13 @@ class Comentario(Base):
     publicacion = relationship("Publicacion", back_populates="comentarios")
     oferta = relationship("Oferta", back_populates="comentarios")
     consumidor = relationship("Usuario")
+
+    __table_args__ = (
+        CheckConstraint(
+            "(id_publicacion IS NOT NULL AND id_oferta IS NULL) OR (id_publicacion IS NULL AND id_oferta IS NOT NULL)",
+            name="chk_comentario_arco_exclusivo"
+        ),
+    )
 
 
 """

@@ -44,7 +44,9 @@ from datetime import datetime, timedelta
 
 from backend.lealtad import models, schemas
 from backend.lealtad.config import QR_SECRET_KEY, ALGORITHM, QR_EXPIRATION_MINUTES
+from backend.auth.dependencies import ROLES_OPERACION, verificar_acceso_negocio
 from backend.negocios import models as negocios_models
+from backend.usuarios import models as usuarios_models
 from backend.finanzas import models as finanzas_models
 from backend.catalogo import models as catalogo_models
 
@@ -55,33 +57,24 @@ from backend.catalogo import models as catalogo_models
 
 def validar_acceso_negocio(db: Session, id_negocio: int, usuario_id: int):
     """
-    Verifica que el usuario sea dueño o empleado del negocio.
-    Lanza HTTPException 403 si no tiene acceso.
+    Verifica que el usuario sea dueño, empleado aceptado o admin del sistema.
+    Reutiliza la matriz central de autorización (403 si no tiene acceso).
     """
-    negocio = db.query(negocios_models.Negocio).filter(
-        negocios_models.Negocio.id == id_negocio
+    usuario = db.query(usuarios_models.Usuario).filter(
+        usuarios_models.Usuario.id == usuario_id
     ).first()
+    if not usuario:
+        raise HTTPException(status_code=401, detail="Usuario no encontrado.")
+    verificar_acceso_negocio(db, id_negocio, usuario, ROLES_OPERACION)
 
-    if not negocio:
-        raise HTTPException(status_code=404, detail="Negocio no encontrado.")
 
-    if negocio.id_dueno == usuario_id:
-        return
-
-    es_empleado = db.query(negocios_models.EmpleadoSucursal).join(
-        negocios_models.Sucursal,
-        negocios_models.EmpleadoSucursal.id_sucursal == negocios_models.Sucursal.id
-    ).filter(
-        negocios_models.Sucursal.id_negocio == id_negocio,
-        negocios_models.EmpleadoSucursal.id_usuario == usuario_id,
-        negocios_models.EmpleadoSucursal.estado_invitacion == "aceptada"
+def _obtener_negocio_de_sucursal(db: Session, id_sucursal: int) -> int:
+    sucursal = db.query(negocios_models.Sucursal).filter(
+        negocios_models.Sucursal.id == id_sucursal
     ).first()
-
-    if not es_empleado:
-        raise HTTPException(
-            status_code=403,
-            detail="No tienes acceso a este negocio. Solo el dueño o empleados autorizados pueden realizar esta acción."
-        )
+    if not sucursal:
+        raise HTTPException(status_code=404, detail="Sucursal no encontrada.")
+    return sucursal.id_negocio
 
 
 # ==========================================
@@ -537,11 +530,13 @@ def crear_oferta_negocio(db: Session, id_negocio: int, oferta: schemas.OfertaCre
         raise HTTPException(status_code=500, detail=f"Error al crear la oferta en las sucursales seleccionadas: {str(e)}")
 
 
-def actualizar_oferta(db: Session, id_oferta: int, datos: schemas.OfertaUpdate):
+def actualizar_oferta(db: Session, id_oferta: int, datos: schemas.OfertaUpdate, usuario_id: int):
     """Actualiza textos o estado (activa/pausada/finalizada) de una oferta."""
     oferta = db.query(models.Oferta).filter(models.Oferta.id == id_oferta).first()
     if not oferta:
         raise HTTPException(status_code=404, detail="Oferta no encontrada.")
+
+    validar_acceso_negocio(db, _obtener_negocio_de_sucursal(db, oferta.id_sucursales), usuario_id)
 
     # NUEVO: Validar si intentan activar oferta sin stock
     if datos.estado == 'activa' and oferta.limite_existencias is not None:
@@ -567,11 +562,13 @@ def actualizar_oferta(db: Session, id_oferta: int, datos: schemas.OfertaUpdate):
     return oferta
 
 
-def eliminar_oferta(db: Session, id_oferta: int):
+def eliminar_oferta(db: Session, id_oferta: int, usuario_id: int):
     """Elimina lógicamente una oferta (estado = 'eliminada')."""
     oferta = db.query(models.Oferta).filter(models.Oferta.id == id_oferta).first()
     if not oferta:
         raise HTTPException(status_code=404, detail="Oferta no encontrada.")
+
+    validar_acceso_negocio(db, _obtener_negocio_de_sucursal(db, oferta.id_sucursales), usuario_id)
 
     oferta.estado = 'eliminada'
     db.commit()
@@ -599,11 +596,13 @@ def crear_publicacion_negocio(db: Session, id_negocio: int, publicacion: schemas
     return nueva_pub
 
 
-def actualizar_publicacion(db: Session, id_publicacion: int, datos: schemas.PublicacionUpdate):
+def actualizar_publicacion(db: Session, id_publicacion: int, datos: schemas.PublicacionUpdate, usuario_id: int):
     """Actualiza textos o permisos de comentarios de una publicación."""
     pub = db.query(models.Publicacion).filter(models.Publicacion.id == id_publicacion).first()
     if not pub:
         raise HTTPException(status_code=404, detail="Publicación no encontrada.")
+
+    validar_acceso_negocio(db, pub.id_negocio, usuario_id)
 
     if datos.titulo is not None:
         pub.titulo = datos.titulo
@@ -617,11 +616,13 @@ def actualizar_publicacion(db: Session, id_publicacion: int, datos: schemas.Publ
     return pub
 
 
-def eliminar_publicacion(db: Session, id_publicacion: int):
+def eliminar_publicacion(db: Session, id_publicacion: int, usuario_id: int):
     """Elimina permanentemente una publicación del feed."""
     pub = db.query(models.Publicacion).filter(models.Publicacion.id == id_publicacion).first()
     if not pub:
         raise HTTPException(status_code=404, detail="Publicación no encontrada.")
+
+    validar_acceso_negocio(db, pub.id_negocio, usuario_id)
 
     db.query(models.Comentario).filter(models.Comentario.id_publicacion == id_publicacion).delete()
 
@@ -1010,3 +1011,129 @@ def canjear_qr_logic(db: Session, request: schemas.CanjearQRRequest, empleado_id
         saldo_puntos_actual=float(cartera.saldo_puntos),
         saldo_sellos_actual=cartera.saldo_sellos
     )
+
+
+# ==========================================
+# REACCIONES (LIKES/DISLIKES)
+# ==========================================
+
+def reaccionar_publicacion(db: Session, id_publicacion: int, id_usuario: int, tipo_reaccion: str):
+    """Registra o actualiza la reacción de un usuario a una publicación."""
+    if tipo_reaccion not in ['like', 'dislike']:
+        raise ValueError("Tipo de reacción inválido. Debe ser 'like' o 'dislike'.")
+
+    publicacion = db.query(models.Publicacion).filter(models.Publicacion.id == id_publicacion).first()
+    if not publicacion:
+        raise ValueError("Publicación no encontrada.")
+
+    reaccion_existente = db.query(models.PublicacionReaccion).filter(
+        models.PublicacionReaccion.id_publicacion == id_publicacion,
+        models.PublicacionReaccion.id_usuario == id_usuario
+    ).first()
+
+    if reaccion_existente:
+        if reaccion_existente.tipo_reaccion == tipo_reaccion:
+            if tipo_reaccion == 'like':
+                publicacion.likes = max(0, publicacion.likes - 1)
+            else:
+                publicacion.dislikes = max(0, publicacion.dislikes - 1)
+            db.delete(reaccion_existente)
+            db.commit()
+            return {
+                "likes": publicacion.likes,
+                "dislikes": publicacion.dislikes,
+                "reaccion_usuario": None
+            }
+        else:
+            if reaccion_existente.tipo_reaccion == 'like':
+                publicacion.likes = max(0, publicacion.likes - 1)
+                publicacion.dislikes += 1
+            else:
+                publicacion.dislikes = max(0, publicacion.dislikes - 1)
+                publicacion.likes += 1
+            reaccion_existente.tipo_reaccion = tipo_reaccion
+            db.commit()
+            return {
+                "likes": publicacion.likes,
+                "dislikes": publicacion.dislikes,
+                "reaccion_usuario": tipo_reaccion
+            }
+    else:
+        nueva_reaccion = models.PublicacionReaccion(
+            id_publicacion=id_publicacion,
+            id_usuario=id_usuario,
+            tipo_reaccion=tipo_reaccion
+        )
+        if tipo_reaccion == 'like':
+            publicacion.likes += 1
+        else:
+            publicacion.dislikes += 1
+        db.add(nueva_reaccion)
+        db.commit()
+        return {
+            "likes": publicacion.likes,
+            "dislikes": publicacion.dislikes,
+            "reaccion_usuario": tipo_reaccion
+        }
+
+
+# ==========================================
+# VALIDACIÓN QR PARA POS
+# ==========================================
+
+def validar_qr_logic(db: Session, token_qr: str):
+    """Valida el token QR y retorna información de la oferta para el POS."""
+    from backend.lealtad.config import QR_SECRET_KEY, ALGORITHM
+    from jose import jwt, JWTError
+
+    try:
+        payload = jwt.decode(token_qr, QR_SECRET_KEY, algorithms=[ALGORITHM])
+        id_oferta = payload.get("id_oferta")
+        id_usuario = payload.get("id_usuario_consumidor")
+    except JWTError:
+        raise ValueError("Token QR inválido o expirado.")
+
+    if not id_oferta:
+        raise ValueError("Token QR no contiene información de oferta.")
+
+    oferta = db.query(models.Oferta).filter(models.Oferta.id == id_oferta).first()
+    if not oferta:
+        raise ValueError("Oferta no encontrada.")
+
+    reglas_data = []
+    for regla in oferta.reglas:
+        regla_info = {
+            "tipo_regla": regla.tipo_regla,
+            "servicios": []
+        }
+        for servicio in regla.servicios:
+            servicio_disponible = db.query(catalogo_models.ServicioDisponible).filter(
+                catalogo_models.ServicioDisponible.id == servicio.id_servicio_disponible
+            ).first()
+
+            nombre_producto = "Producto no encontrado"
+            if servicio_disponible:
+                servicio_producto = db.query(catalogo_models.ServicioProducto).filter(
+                    catalogo_models.ServicioProducto.id == servicio_disponible.id_servicio_producto
+                ).first()
+                if servicio_producto:
+                    nombre_producto = servicio_producto.nombre
+
+            regla_info["servicios"].append({
+                "id_servicio_disponible": servicio.id_servicio_disponible,
+                "nombre_producto": nombre_producto,
+                "cantidad": servicio.cantidad,
+                "porcentaje_descuento": float(servicio.porcentaje_descuento) if servicio.porcentaje_descuento else None,
+                "monto_descuento": float(servicio.monto_descuento) if servicio.monto_descuento else None,
+            })
+        reglas_data.append(regla_info)
+
+    return {
+        "id_oferta": oferta.id,
+        "titulo": oferta.titulo,
+        "descripcion": oferta.descripcion,
+        "costo_en_puntos": float(oferta.costo_en_puntos) if oferta.costo_en_puntos else None,
+        "premio_en_puntos": float(oferta.premio_en_puntos) if oferta.premio_en_puntos else None,
+        "premio_en_sellos": oferta.premio_en_sellos,
+        "reglas": reglas_data
+    }

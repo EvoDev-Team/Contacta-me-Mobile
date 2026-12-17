@@ -18,12 +18,12 @@ Table Usuarios {
   colonia varchar
   ciudad varchar
   estado varchar
-  pais varchar [default: "'México'"]
+  pais varchar [not null, default: "'México'"]
   codigo_postal varchar [not null, note: "Obligatorio"]
-  fecha_registro timestamp
+  fecha_registro timestamp [not null]
 
   // 👑 BANDERA DE SUPER ADMINISTRADOR
-  es_admin_sistema boolean [default: false, note: "Si es True, tiene acceso global a todo Circle"]
+  es_admin_sistema boolean [not null, default: false, note: "Si es True, tiene acceso global a todo Circle"]
   
   // ROLES DE NEGOCIO (Dinámicos):
   // Todos son consumidores. Eres dueño si tu ID está en Negocios.
@@ -32,12 +32,12 @@ Table Usuarios {
 
 Table Suscripciones {
   id int [pk, increment]
-  nombre_plan varchar [note: "'Gratis', 'Premium'"]
-  limite_soluciones int [note: "3 para Gratis"]
-  limite_sucursales int [note: "1 para Gratis"]
-  limite_empleados int [note: "15 para Gratis"]
-  limite_consumidores int [note: "100 para Gratis"]
-  limite_productos int [note: "50 para Gratis"]
+  nombre_plan varchar [not null, note: "'Gratis', 'Premium'"]
+  limite_soluciones int [not null, note: "3 para Gratis"]
+  limite_sucursales int [not null, note: "1 para Gratis"]
+  limite_empleados int [not null, note: "15 para Gratis"]
+  limite_consumidores int [not null, note: "100 para Gratis"]
+  limite_productos int [not null, note: "50 para Gratis"]
 }
 
 // ==========================================
@@ -46,8 +46,8 @@ Table Suscripciones {
 
 Table Negocios {
   id int [pk, increment]
-  id_dueno int [ref: > Usuarios.id]
-  id_suscripcion int [ref: > Suscripciones.id]
+  id_dueno int [not null, ref: > Usuarios.id]
+  id_suscripcion int [not null, ref: > Suscripciones.id]
   nombre varchar [not null]
   descripcion varchar [note: "Descripción general del negocio para su perfil"]
   fecha_creacion timestamp [not null]
@@ -60,7 +60,7 @@ Table Negocios {
 // Un negocio puede tener varias sucursales (Gratis = 1)
 Table Sucursales {
   id int [pk, increment]
-  id_negocio int [ref: > Negocios.id]
+  id_negocio int [not null, ref: > Negocios.id]
   nombre varchar [not null]
   
   // Desglose de dirección (Obligatorios)
@@ -81,8 +81,8 @@ Table Sucursales {
 // Tabla pivote: Conecta a un Usuario (empleado) con una Sucursal
 Table Empleados_Sucursal {
   id int [pk, increment]
-  id_usuario int [ref: > Usuarios.id]
-  id_sucursal int [ref: > Sucursales.id]
+  id_usuario int [not null, ref: > Usuarios.id]
+  id_sucursal int [not null, ref: > Sucursales.id]
   estado_invitacion varchar [not null, note: "'pendiente' o 'aceptada'"]
   permisos varchar [not null, note: "'solo_operacion'"]
 }
@@ -111,8 +111,8 @@ Table Servicios_Productos {
 
 Table Proceso_Servicio_Producto {
   id int [pk, increment]
-  id_servicio_producto int [ref: > Servicios_Productos.id]
-  id_material int [ref: > Materiales.id]
+  id_servicio_producto int [not null, ref: > Servicios_Productos.id]
+  id_material int [not null, ref: > Materiales.id]
   cantidad decimal
   ultimo_resurtido timestamp
 }
@@ -120,8 +120,8 @@ Table Proceso_Servicio_Producto {
 // Pivote: Un servicio puede darse en una o varias sucursales del negocio
 Table Servicios_Disponibles {
   id int [pk, increment]
-  id_servicio_producto int [ref: > Servicios_Productos.id]
-  id_sucursal int [ref: > Sucursales.id]
+  id_servicio_producto int [not null, ref: > Servicios_Productos.id]
+  id_sucursal int [not null, ref: > Sucursales.id]
   
 }
 
@@ -146,13 +146,13 @@ Table Citas {
   fecha_hora_fin timestamp [not null]
   numero_bloques int [not null]
   notas_internas varchar
-  estado varchar [not null, default: "'programada','completada','cancelada','reagenda'"]
+  estado varchar [not null, default: "'programada'", note: "Estados: 'programada', 'reprogramada', 'finalizada', 'cancelada', 'pendiente'"]
 }
 
 // Pivote: Una cita puede abarcar múltiples servicios (Corte + Tinte)
 Table Citas_Servicios {
-  id_cita int [ref: > Citas.id]
-  id_servicio_disponible int [ref: > Servicios_Disponibles.id]
+  id_cita int [not null, ref: > Citas.id]
+  id_servicio_disponible int [not null, ref: > Servicios_Disponibles.id]
   costo_actual decimal [not null, note: "Snapshot del precio al momento de agendar"]
 }
 
@@ -168,8 +168,8 @@ Table Archivos_Citas {
 }
 
 Table Citas_Consumidores {
-  id_cita int [ref: > Citas.id]
-  id_usuario_consumidor int [ref: > Usuarios.id]
+  id_cita int [not null, ref: > Citas.id]
+  id_usuario_consumidor int [not null, ref: > Usuarios.id]
 }
 
 // ==========================================
@@ -178,8 +178,8 @@ Table Citas_Consumidores {
 
 Table CRM_Clientes_Negocio {
   id int [pk, increment]
-  id_sucursales int [ref: > Sucursales.id]
-  id_usuario_consumidor int [ref: > Usuarios.id]
+  id_sucursales int [not null, ref: > Sucursales.id]
+  id_usuario_consumidor int [not null, ref: > Usuarios.id]
   segmento_calculado varchar [note: "'Leal', 'Riesgo', 'Cazador' - Llenado por Python"]
   fecha_ultima_visita timestamp
 }
@@ -190,8 +190,8 @@ Table CRM_Clientes_Negocio {
 
 Table Resenas_Sucursales {
   id int [pk, increment]
-  id_sucursal int [ref: > Sucursales.id]
-  id_usuario_consumidor int [ref: > Usuarios.id]
+  id_sucursal int [not null, ref: > Sucursales.id]
+  id_usuario_consumidor int [not null, ref: > Usuarios.id]
   puntuacion int [not null, note: "Ej: 1 al 5 estrellas"]
   comentario varchar
   fecha_resena timestamp [not null]
@@ -201,7 +201,7 @@ Table Resenas_Sucursales {
 
 Table Ofertas {
   id int [pk, increment]
-  id_Sucursales int [not null, ref: > Sucursales.id]
+  id_sucursales int [not null, ref: > Sucursales.id]
   titulo varchar [not null]
   descripcion varchar
   fecha_inicio timestamp
@@ -214,7 +214,7 @@ Table Ofertas {
   premio_en_sellos int [default: null, note: "Sellos que se otorgan al canjear la oferta via QR"]
   
   // Control manual de la promoción
-  estado varchar [not null, default: "'activa'", note: "Ej: 'activa', 'pausada', 'finalizada'. Permite al dueño apagarla manualmente independientemente de las fechas."]
+  estado varchar [not null, default: "'activa'", note: "Ej: 'activa', 'pausada', 'finalizada', 'eliminada'. Permite al dueño apagarla manualmente independientemente de las fechas."]
 }
 
 // Los "Bloques de Lego" para armar la oferta
@@ -237,8 +237,8 @@ Table Ofertas_Reglas_Servicios {
 
 // Exclusividad de la oferta
 Table Ofertas_Whitelist {
-  id_oferta int [ref: > Ofertas.id]
-  id_usuario_consumidor int [ref: > Usuarios.id]
+  id_oferta int [not null, ref: > Ofertas.id]
+  id_usuario_consumidor int [not null, ref: > Usuarios.id]
 }
 
 // Registro de quién escaneó el QR y cobró la promoción
@@ -298,7 +298,7 @@ Table Historial_Movimientos_Lealtad {
   id_cartera int [not null, ref: > Carteras_Lealtad.id]
   id_transaccion int [ref: > Transacciones.id, note: "Puede ser Nulo si los puntos se dieron por compensación/regalo"]
   
-  tipo_movimiento varchar [not null, note: "'acumulacion' o 'canje'"]
+  tipo_movimiento varchar [not null, note: "'acumulacion', 'canje' o 'caducidad'"]
   monto_puntos decimal [default: 0.0]
   monto_sellos int [default: 0]
   descripcion varchar [note: "Ej: 'Puntos dobles por compra de Capuchino'"]
@@ -318,8 +318,8 @@ Table Soluciones {
   ruta_frontend varchar [note: "La ruta de navegación, ej: '/agenda'"]
   
   // Control de Acceso
-  es_premium_exclusiva boolean [default: false, note: "Si es True, el plan Gratis no puede verla ni instalarla"]
-  activa_en_catalogo boolean [default: true, note: "Para ocultar herramientas que están en mantenimiento o 'Próximamente'"]
+  es_premium_exclusiva boolean [not null, default: false, note: "Si es True, el plan Gratis no puede verla ni instalarla"]
+  activa_en_catalogo boolean [not null, default: true, note: "Para ocultar herramientas que están en mantenimiento o 'Próximamente'"]
 }
 
 // Las herramientas que cada dueño ha "instalado" en su menú
@@ -329,7 +329,7 @@ Table Negocios_Soluciones {
   id_solucion int [not null, ref: > Soluciones.id]
   
   fecha_instalacion timestamp [not null, note: "Cuándo se agregó al menú radial"]
-  esta_activa boolean [default: true, note: "Permite apagar la herramienta sin borrar los datos del cliente"]
+  esta_activa boolean [not null, default: true, note: "Permite apagar la herramienta sin borrar los datos del cliente"]
   
   Indexes {
     // Evita que un negocio instale la misma solución dos veces
@@ -354,6 +354,22 @@ Table Publicaciones {
   
   habilitar_comentarios boolean [not null, default: true, note: "El dueño decide si los clientes pueden comentar"]
   fecha_publicacion timestamp [not null]
+  
+  // Sistema de reacciones
+  likes int [not null, default: 0, note: "Conteo de likes"]
+  dislikes int [not null, default: 0, note: "Conteo de dislikes"]
+}
+
+Table Publicaciones_Reacciones {
+  id int [pk, increment]
+  id_publicacion int [not null, ref: > Publicaciones.id]
+  id_usuario int [not null, ref: > Usuarios.id]
+  tipo_reaccion varchar [not null, note: "'like' o 'dislike'"]
+  fecha_reaccion timestamp [not null]
+  
+  Indexes {
+    (id_publicacion, id_usuario) [unique, name: 'idx_reaccion_unica']
+  }
 }
 
 Table Comentarios {
@@ -427,7 +443,7 @@ Table Transacciones {
 }
 
 // Mantenemos su estructura intacta, pero ahora lógicamente pertenece al dominio de Finanzas
-Table Detalle_Transaccion {
+Table Detalle_Transacciones {
   id int [pk, increment]
   id_transaccion int [not null, ref: > Transacciones.id]
   id_servicios_productos_disponibles int [ref: > Servicios_Disponibles.id]

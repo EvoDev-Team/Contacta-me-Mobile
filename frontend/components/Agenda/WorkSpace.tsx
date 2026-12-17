@@ -14,12 +14,13 @@ interface WorkSpaceProps {
 
 export const WorkSpace = ({ negocioId, citaMock, onGuardarEdicion, onVincularConsumidor, onConsumerClick }: WorkSpaceProps) => {
   // 🌟 NORMALIZACIÓN DE ESTADO (A PRUEBA DE MAYÚSCULAS/MINÚSCULAS)
-  const estadoRaw = citaMock.estado || 'Programada';
+  const estadoRaw = citaMock.estado || 'programada';
   const estadoNormalizado = estadoRaw.charAt(0).toUpperCase() + estadoRaw.slice(1).toLowerCase();
+  const estadoClave = estadoRaw.toLowerCase();
 
   const esCita = citaMock.tipo === 'cita';
-  const esCancelada = estadoNormalizado === 'Cancelada';
-  const esFinalizada = estadoNormalizado === 'Finalizada';
+  const esCancelada = estadoClave === 'cancelada';
+  const esFinalizada = estadoClave === 'finalizada';
 
   let colorPrincipal = esCita ? 'rgb(15, 82, 186)' : 'rgb(34, 139, 34)';
   if (esFinalizada) colorPrincipal = 'rgb(212, 175, 55)';
@@ -51,17 +52,17 @@ export const WorkSpace = ({ negocioId, citaMock, onGuardarEdicion, onVincularCon
 
   // 🌟 AHORA EL DICCIONARIO FUNCIONARÁ SIEMPRE
   const transicionesValidas: Record<string, string[]> = {
-    'Programada': ['Reprogramada', 'Finalizada', 'Cancelada'],
-    'Reprogramada': ['Reprogramada', 'Finalizada', 'Cancelada'],
-    'Pendiente': ['Programada', 'Finalizada', 'Cancelada'],
-    'Finalizada': [], 
-    'Cancelada': []   
+    'programada': ['reprogramada', 'finalizada', 'cancelada'],
+    'reprogramada': ['reprogramada', 'finalizada', 'cancelada'],
+    'pendiente': ['programada', 'finalizada', 'cancelada'],
+    'finalizada': [],
+    'cancelada': []
   };
   
-  const estadosPermitidos = transicionesValidas[estadoNormalizado] || [];
+  const estadosPermitidos = transicionesValidas[estadoClave] || [];
 
   const handleCambioEstado = (nuevoEstado: string) => {
-    if (nuevoEstado === 'Reprogramada') {
+    if (nuevoEstado === 'reprogramada') {
       setIsReprogramming(true);
     } else {
       if (onGuardarEdicion) onGuardarEdicion({ estado: nuevoEstado });
@@ -82,7 +83,7 @@ export const WorkSpace = ({ negocioId, citaMock, onGuardarEdicion, onVincularCon
 
     if (onGuardarEdicion) {
       onGuardarEdicion({
-        estado: 'Reprogramada',
+        estado: 'reprogramada',
         fecha_hora_inicio: getLocalISOString(fechaHoraInicio),
         fecha_hora_fin: getLocalISOString(fechaHoraFin)
       });
@@ -119,20 +120,20 @@ export const WorkSpace = ({ negocioId, citaMock, onGuardarEdicion, onVincularCon
           <View style={styles.transitionsContainer}>
             <Text style={styles.sectionSubtitle}>Cambiar Estado a:</Text>
             <View style={styles.buttonsRow}>
-              {estadosPermitidos.includes('Reprogramada') && (
-                <TouchableOpacity style={[styles.stateBtn, { backgroundColor: '#eff6ff', borderColor: '#3b82f6' }]} onPress={() => handleCambioEstado('Reprogramada')}>
+              {estadosPermitidos.includes('reprogramada') && (
+                <TouchableOpacity style={[styles.stateBtn, { backgroundColor: '#eff6ff', borderColor: '#3b82f6' }]} onPress={() => handleCambioEstado('reprogramada')}>
                   <Ionicons name="calendar-outline" size={14} color="#3b82f6" />
                   <Text style={[styles.stateBtnText, { color: '#3b82f6' }]}>Reprogramar</Text>
                 </TouchableOpacity>
               )}
-              {estadosPermitidos.includes('Finalizada') && (
-                <TouchableOpacity style={[styles.stateBtn, { backgroundColor: '#fefce8', borderColor: '#eab308' }]} onPress={() => handleCambioEstado('Finalizada')}>
+              {estadosPermitidos.includes('finalizada') && (
+                <TouchableOpacity style={[styles.stateBtn, { backgroundColor: '#fefce8', borderColor: '#eab308' }]} onPress={() => handleCambioEstado('finalizada')}>
                   <Ionicons name="checkmark-done" size={14} color="#eab308" />
                   <Text style={[styles.stateBtnText, { color: '#eab308' }]}>Finalizar</Text>
                 </TouchableOpacity>
               )}
-              {estadosPermitidos.includes('Cancelada') && (
-                <TouchableOpacity style={[styles.stateBtn, { backgroundColor: '#fef2f2', borderColor: '#ef4444' }]} onPress={() => handleCambioEstado('Cancelada')}>
+              {estadosPermitidos.includes('cancelada') && (
+                <TouchableOpacity style={[styles.stateBtn, { backgroundColor: '#fef2f2', borderColor: '#ef4444' }]} onPress={() => handleCambioEstado('cancelada')}>
                   <Ionicons name="close-circle" size={14} color="#ef4444" />
                   <Text style={[styles.stateBtnText, { color: '#ef4444' }]}>Cancelar</Text>
                 </TouchableOpacity>

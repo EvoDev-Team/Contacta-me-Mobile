@@ -17,3 +17,4 @@ class TokenResponse(BaseModel):
     id_usuario: int
     nombre: str
     es_admin: bool
+    rol: str

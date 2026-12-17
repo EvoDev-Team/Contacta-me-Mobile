@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { LoginAnimation } from '../../animations/loginAnimation';
 import { loginUser } from '../../features/auth/authService'; 
 import { IconLogin } from '../../ui/Icons'; 
-import { useAuthStore } from '../../store/useAuthStore';
+import { homePorRol } from '../../utils/roles';
 
 const { height } = Dimensions.get('window');
 
@@ -43,9 +43,6 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  // 🌟 Extraemos setDashboardData también
-  const { setDashboardData } = useAuthStore();
-
   const handleLoginAttempt = async () => {
     Keyboard.dismiss();
     if (!email || !password) { 
@@ -58,13 +55,8 @@ export default function Login() {
       const userData = await loginUser(email, password);
       
       if (userData.access_token) {
-        // 🌟 CLAVE PARA EVITAR EL ERROR 422: 
-        // Le pasamos el nombre de inmediato para que `home.tsx` sepa si es Admin o no.
-        setDashboardData(userData.nombre, 'Cargando...', 'Cargando...', 0);
+        router.replace(homePorRol(userData.rol));
       }
-      
-      // 🌟 Cambiamos la ruta hacia el Home real
-      router.replace('/(tabs)/home'); 
 
     } catch (error: any) {
       Alert.alert("Error de Acceso", error.message);

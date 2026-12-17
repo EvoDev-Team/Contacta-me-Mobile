@@ -61,5 +61,6 @@ class DashboardResponse(BaseModel):
     
     # 🌟 EL DATO CLAVE QUE FALTABA PARA EL RADIAL MENU:
     id_negocio: Optional[int] = None
+    id_sucursal: Optional[int] = None
 
     model_config = ConfigDict(from_attributes=True)

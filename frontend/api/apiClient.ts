@@ -80,9 +80,8 @@ apiClient.interceptors.response.use(
       });
 
       const { access_token, refresh_token: newRefreshToken } = response.data;
-      
-      useAuthStore.getState().setToken(access_token);
-      useAuthStore.getState().setRefreshToken(newRefreshToken);
+
+      useAuthStore.getState().actualizarTokens(access_token, newRefreshToken);
 
       processQueue(null, access_token);
       originalRequest.headers.Authorization = `Bearer ${access_token}`;

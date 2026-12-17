@@ -75,7 +75,8 @@ def llenar_base_datos():
         negocio3 = negocios_models.Negocio(id_dueno=dueno3.id, id_suscripcion=sub_premium.id, nombre="Spa Relajación Total", descripcion="Masajes y tratamientos corporales.")
         negocio4 = negocios_models.Negocio(id_dueno=dueno4.id, id_suscripcion=sub_gratis.id, nombre="Gimnasio PowerFit", descripcion="Tu mejor versión empieza aquí.")
         negocio5 = negocios_models.Negocio(id_dueno=dueno5.id, id_suscripcion=sub_premium.id, nombre="Restaurante La Casa", descripcion="Cocina mexicana tradicional.")
-        db.add_all([negocio1, negocio2, negocio3, negocio4, negocio5])
+        negocio_admin = negocios_models.Negocio(id_dueno=admin1.id, id_suscripcion=sub_premium.id, nombre="Tienda de Administrador", descripcion="Negocio de prueba exclusivo del administrador del sistema.")
+        db.add_all([negocio1, negocio2, negocio3, negocio4, negocio5, negocio_admin])
         db.commit()
 
         sucursal_cafe_centro = negocios_models.Sucursal(id_negocio=negocio1.id, nombre="Café Centro", calle="Av Hidalgo", numero_exterior="10", colonia="Centro", ciudad="CDMX", estado="CDMX", codigo_postal="10000", calificacion_promedio=4.8, total_resenas=15)
@@ -92,12 +93,16 @@ def llenar_base_datos():
         
         sucursal_restaurante = negocios_models.Sucursal(id_negocio=negocio5.id, nombre="Restaurante Centro", calle="Calle Madero", numero_exterior="15", colonia="Centro", ciudad="CDMX", estado="CDMX", codigo_postal="50000", calificacion_promedio=4.7, total_resenas=55)
         sucursal_restaurante_sur = negocios_models.Sucursal(id_negocio=negocio5.id, nombre="Restaurante Sur", calle="Av Universidad", numero_exterior="1000", colonia="Copilco", ciudad="CDMX", estado="CDMX", codigo_postal="50100", calificacion_promedio=4.6, total_resenas=40)
-        
+
+        sucursal_admin_central = negocios_models.Sucursal(id_negocio=negocio_admin.id, nombre="Sucursal Administrador Central", calle="Av Reforma", numero_exterior="100", colonia="Centro", ciudad="CDMX", estado="CDMX", codigo_postal="60000", calificacion_promedio=5.0, total_resenas=1)
+        sucursal_admin_sur = negocios_models.Sucursal(id_negocio=negocio_admin.id, nombre="Sucursal Administrador Sur", calle="Calzada de Tlalpan", numero_exterior="200", colonia="Portales", ciudad="CDMX", estado="CDMX", codigo_postal="60100", calificacion_promedio=4.8, total_resenas=0)
+
         db.add_all([sucursal_cafe_centro, sucursal_cafe_sur, sucursal_cafe_norte,
                     sucursal_barber_norte, sucursal_barber_centro,
                     sucursal_spa, sucursal_spa_coyoacan,
                     sucursal_gym,
-                    sucursal_restaurante, sucursal_restaurante_sur])
+                    sucursal_restaurante, sucursal_restaurante_sur,
+                    sucursal_admin_central, sucursal_admin_sur])
         db.commit()
 
         print("🤝 Asignando empleados...")
@@ -125,6 +130,9 @@ def llenar_base_datos():
         db.add(negocios_models.NegocioSolucion(id_negocio=negocio4.id, id_solucion=solucion_agenda.id, esta_activa=True, fecha_instalacion=datetime.utcnow()))
         db.add(negocios_models.NegocioSolucion(id_negocio=negocio5.id, id_solucion=solucion_agenda.id, esta_activa=True, fecha_instalacion=datetime.utcnow()))
         db.add(negocios_models.NegocioSolucion(id_negocio=negocio5.id, id_solucion=solucion_lealtad.id, esta_activa=True, fecha_instalacion=datetime.utcnow()))
+        db.add(negocios_models.NegocioSolucion(id_negocio=negocio_admin.id, id_solucion=solucion_agenda.id, esta_activa=True, fecha_instalacion=datetime.utcnow()))
+        db.add(negocios_models.NegocioSolucion(id_negocio=negocio_admin.id, id_solucion=solucion_lealtad.id, esta_activa=True, fecha_instalacion=datetime.utcnow()))
+        db.add(negocios_models.NegocioSolucion(id_negocio=negocio_admin.id, id_solucion=solucion_catalogo.id, esta_activa=True, fecha_instalacion=datetime.utcnow()))
         db.commit()
 
         print("📦 Creando Catálogo Unificado y Disponibilidad...")
@@ -286,8 +294,8 @@ def llenar_base_datos():
         cita3 = agenda_models.Cita(id_sucursal=sucursal_spa.id, titulo="Masaje Relajante", fecha_hora_inicio=hoy + timedelta(days=3, hours=2), fecha_hora_fin=hoy + timedelta(days=3, hours=3), numero_bloques=1, estado="programada")
         cita4 = agenda_models.Cita(id_sucursal=sucursal_cafe_sur.id, titulo="Reserva Mesa 2", fecha_hora_inicio=hoy - timedelta(days=1), fecha_hora_fin=hoy - timedelta(days=1, hours=-1), numero_bloques=2, estado="finalizada")
         cita5 = agenda_models.Cita(id_sucursal=sucursal_cafe_centro.id, titulo="Cita Cancelada", fecha_hora_inicio=hoy + timedelta(days=5), fecha_hora_fin=hoy + timedelta(days=5, hours=1), numero_bloques=2, estado="cancelada")
-        cita6 = agenda_models.Cita(id_sucursal=sucursal_barber_centro.id, titulo="Cita Reagendada", fecha_hora_inicio=hoy + timedelta(days=7), fecha_hora_fin=hoy + timedelta(days=7, hours=1), numero_bloques=1, estado="reagenda")
-        cita7 = agenda_models.Cita(id_sucursal=sucursal_spa_coyoacan.id, titulo="Cita Completada", fecha_hora_inicio=hoy - timedelta(days=3), fecha_hora_fin=hoy - timedelta(days=3, hours=1), numero_bloques=1, estado="completada")
+        cita6 = agenda_models.Cita(id_sucursal=sucursal_barber_centro.id, titulo="Cita Reagendada", fecha_hora_inicio=hoy + timedelta(days=7), fecha_hora_fin=hoy + timedelta(days=7, hours=1), numero_bloques=1, estado="reprogramada")
+        cita7 = agenda_models.Cita(id_sucursal=sucursal_spa_coyoacan.id, titulo="Cita Finalizada", fecha_hora_inicio=hoy - timedelta(days=3), fecha_hora_fin=hoy - timedelta(days=3, hours=1), numero_bloques=1, estado="finalizada")
         db.add_all([cita1, cita2, cita3, cita4, cita5, cita6, cita7])
         db.commit()
         

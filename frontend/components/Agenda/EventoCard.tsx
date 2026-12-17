@@ -12,14 +12,15 @@ interface EventoCardProps {
   cliente?: string;
   // 🌟 NUEVO: Recibe la fecha formateada (ej: "5 may")
   fechaSimple: string; 
-  estado: 'Programada' | 'Finalizada' | 'Cancelada' | 'Pendiente';
+  estado: string;
   onPress?: () => void;
 }
 
 export const EventoCard = ({ id, tipo, titulo, descripcion, horaInicio, horaFin, cliente, fechaSimple, estado, onPress }: EventoCardProps) => {
   const esCita = tipo === 'cita';
-  const esFinalizada = estado === 'Finalizada';
-  const esCancelada = estado === 'Cancelada';
+  const estadoClave = estado.toLowerCase();
+  const esFinalizada = estadoClave === 'finalizada';
+  const esCancelada = estadoClave === 'cancelada';
 
   // 🌟 LÓGICA DE COLORES ACTUALIZADA:
   // Zafiro (Cita), Forest Green (Evento), Dorado Metálico (Finalizada), Rojo Mate (Cancelada)

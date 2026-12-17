@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator }
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { FondoManager } from '../../ui/Fondo'; 
 import { ButtonNeo } from '../../ui/Button'; 
 import FiltrosLealtad from './FiltrosLealtad';
 import PublicacionCard from './PublicacionCard';
@@ -194,8 +193,7 @@ export default function LealtadDashboard() {
   };
 
   return (
-    <FondoManager tipoFondo="pattern-light">
-      <View style={styles.container}>
+    <View style={styles.container}>
         
         <View style={styles.header}>
           <TouchableOpacity onPress={handleBack} style={styles.backButton} activeOpacity={0.7}>
@@ -224,7 +222,6 @@ export default function LealtadDashboard() {
         />
 
       </View>
-    </FondoManager>
   );
 }
 

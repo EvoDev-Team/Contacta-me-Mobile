@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from typing import Optional
 from datetime import date, datetime
 
@@ -40,6 +40,6 @@ class DashboardResponse(BaseModel):
     nombre_negocio: str
     nombre_sucursal: str
     id_negocio: Optional[int] = None # 🌟 EL DATO CLAVE QUE FALTABA
+    id_sucursal: Optional[int] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

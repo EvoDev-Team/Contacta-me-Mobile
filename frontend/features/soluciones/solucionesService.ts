@@ -1,7 +1,18 @@
 import { apiClient } from '../../api/apiClient';
 
 export const solucionesService = {
-  
+  obtenerCatalogoSoluciones: async () => {
+    try {
+      const response = await apiClient.get('/negocios/soluciones/catalogo');
+      return response.data;
+    } catch (error: any) {
+      if (error.response && error.response.data) {
+        throw new Error(error.response.data.detail || 'Error al cargar el catálogo de soluciones.');
+      }
+      throw new Error('Error de conexión con el servidor.');
+    }
+  },
+
   instalarSolucion: async (id_negocio: number, id_solucion: number) => {
     try {
       const response = await apiClient.post('/negocios/soluciones/instalar', {

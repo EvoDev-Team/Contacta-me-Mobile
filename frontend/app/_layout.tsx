@@ -1,33 +1,45 @@
+import React, { useEffect, useState } from 'react';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
 import 'react-native-reanimated';
+
+import { useAuthStore } from '../store/useAuthStore';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const [listo, setListo] = useState(false);
+
+  useEffect(() => {
+    let montado = true;
+    useAuthStore.getState().hidratarSesion().finally(() => {
+      if (montado) {
+        setListo(true);
+        SplashScreen.hideAsync().catch(() => {});
+      }
+    });
+    return () => {
+      montado = false;
+    };
+  }, []);
+
+  if (!listo) {
+    return null;
+  }
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack screenOptions={{ headerShown: false }} initialRouteName="index">
-        
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        
-        <Stack.Screen name="sandbox" options={{ title: 'Patio de Pruebas Circle' }} />
-
-        <Stack.Screen 
-          name="vistaUnUI" 
-          options={{ headerShown: true, title: 'Detalle de Componente', headerBackTitle: 'Atrás' }} 
-        />
-
-        {/* 🌟 Pantalla global del Catálogo de Soluciones */}
-        <Stack.Screen 
-          name="(screens)/menuSoluciones" 
-          options={{ headerShown: true, title: 'Catálogo de Soluciones', headerBackTitle: 'Atrás' }} />
-
-        {/* Grupos de Enrutamiento Automático */}
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(consumidor)" />
+        <Stack.Screen name="(negocio)" />
+        <Stack.Screen name="(admin)" />
+        <Stack.Screen name="+not-found" />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>

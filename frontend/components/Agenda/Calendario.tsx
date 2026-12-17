@@ -55,10 +55,10 @@ export const Calendario = ({ fechaSeleccionada = new Date(), onDateSelect, citas
 
         // 🌟 LÓGICA DE ESTADOS Y COLORES
         // Excluimos las Finalizadas y Canceladas de los colores base (azul y verde)
-        const tieneCita = citasDelDia.some(c => c.tipo === 'cita' && c.estado !== 'Cancelada' && c.estado !== 'Finalizada');
-        const tieneEvento = citasDelDia.some(c => c.tipo === 'evento' && c.estado !== 'Cancelada' && c.estado !== 'Finalizada');
-        const tieneFinalizada = citasDelDia.some(c => c.estado === 'Finalizada');
-        const tieneCancelada = citasDelDia.some(c => c.estado === 'Cancelada');
+        const tieneCita = citasDelDia.some(c => c.tipo === 'cita' && c.estado?.toLowerCase() !== 'cancelada' && c.estado?.toLowerCase() !== 'finalizada');
+        const tieneEvento = citasDelDia.some(c => c.tipo === 'evento' && c.estado?.toLowerCase() !== 'cancelada' && c.estado?.toLowerCase() !== 'finalizada');
+        const tieneFinalizada = citasDelDia.some(c => c.estado?.toLowerCase() === 'finalizada');
+        const tieneCancelada = citasDelDia.some(c => c.estado?.toLowerCase() === 'cancelada');
 
         dias.push(
           <TouchableOpacity 
@@ -103,10 +103,10 @@ export const Calendario = ({ fechaSeleccionada = new Date(), onDateSelect, citas
         });
 
         // 🌟 LÓGICA DE ESTADOS Y COLORES
-        const tieneCita = citasDelDia.some(c => c.tipo === 'cita' && c.estado !== 'Cancelada' && c.estado !== 'Finalizada');
-        const tieneEvento = citasDelDia.some(c => c.tipo === 'evento' && c.estado !== 'Cancelada' && c.estado !== 'Finalizada');
-        const tieneFinalizada = citasDelDia.some(c => c.estado === 'Finalizada');
-        const tieneCancelada = citasDelDia.some(c => c.estado === 'Cancelada');
+        const tieneCita = citasDelDia.some(c => c.tipo === 'cita' && c.estado?.toLowerCase() !== 'cancelada' && c.estado?.toLowerCase() !== 'finalizada');
+        const tieneEvento = citasDelDia.some(c => c.tipo === 'evento' && c.estado?.toLowerCase() !== 'cancelada' && c.estado?.toLowerCase() !== 'finalizada');
+        const tieneFinalizada = citasDelDia.some(c => c.estado?.toLowerCase() === 'finalizada');
+        const tieneCancelada = citasDelDia.some(c => c.estado?.toLowerCase() === 'cancelada');
 
         dias.push(
           <TouchableOpacity 

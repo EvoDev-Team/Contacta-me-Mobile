@@ -7,12 +7,16 @@ export const loginUser = async (correo: string, contrasena: string) => {
       correo: correo,
       contrasena: contrasena,
     });
-    
-    const { access_token, refresh_token } = response.data;
-    
-    useAuthStore.getState().setToken(access_token);
-    useAuthStore.getState().setRefreshToken(refresh_token);
-    
+
+    const { access_token, refresh_token, rol, nombre } = response.data;
+
+    useAuthStore.getState().iniciarSesion({
+      token: access_token,
+      refreshToken: refresh_token,
+      userName: nombre,
+      rol,
+    });
+
     return response.data;
 
   } catch (error: any) {

@@ -12,7 +12,7 @@ export default function ConfigAdmin() {
 
   const handleLogout = () => {
     logout();
-    router.replace('/(auth)/login');
+    router.replace('/login');
   };
 
   const titleColor = '#f8fafc';

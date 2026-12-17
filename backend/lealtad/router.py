@@ -56,8 +56,13 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from backend.core.database import get_db
-from backend.auth.router import obtener_id_desde_token
+from backend.auth.dependencies import (
+    ROLES_OPERACION,
+    obtener_id_desde_token,
+    requiere_rol,
+)
 from backend.lealtad import schemas, service
+from backend.usuarios import models as usuarios_models
 
 router = APIRouter(
     prefix="/api/lealtad",
@@ -76,6 +81,7 @@ def obtener_dashboard(
     usuario_id: int = Depends(obtener_id_desde_token)
 ):
     """Devuelve métricas consolidadas, ofertas (con reglas NxN) y publicaciones."""
+    service.validar_acceso_negocio(db, id_negocio, usuario_id)
     return service.obtener_dashboard_negocio(db, id_negocio)
 
 
@@ -90,6 +96,7 @@ def obtener_catalogo_disponible(
     usuario_id: int = Depends(obtener_id_desde_token)
 ):
     """Devuelve todos los productos y servicios disponibles del negocio para usar en reglas de ofertas."""
+    service.validar_acceso_negocio(db, id_negocio, usuario_id)
     return service.obtener_catalogo_disponible_negocio(db, id_negocio)
 
 
@@ -100,6 +107,7 @@ def obtener_consumidores_afiliados(
     usuario_id: int = Depends(obtener_id_desde_token)
 ):
     """Devuelve todos los consumidores afiliados al negocio (con cartera de lealtad), ordenados alfabéticamente."""
+    service.validar_acceso_negocio(db, id_negocio, usuario_id)
     return service.obtener_consumidores_afiliados(db, id_negocio)
 
 
@@ -110,6 +118,7 @@ def obtener_sucursales_negocio(
     usuario_id: int = Depends(obtener_id_desde_token)
 ):
     """Devuelve todas las sucursales del negocio para el selector de ofertas."""
+    service.validar_acceso_negocio(db, id_negocio, usuario_id)
     return service.obtener_sucursales_negocio(db, id_negocio)
 
 
@@ -151,7 +160,7 @@ def actualizar_oferta(
     usuario_id: int = Depends(obtener_id_desde_token)
 ):
     """Actualiza textos o estado (activa/pausada/finalizada) de una oferta."""
-    return service.actualizar_oferta(db, id_oferta, datos)
+    return service.actualizar_oferta(db, id_oferta, datos, usuario_id)
 
 
 @router.delete("/ofertas/{id_oferta}")
@@ -161,7 +170,7 @@ def eliminar_oferta(
     usuario_id: int = Depends(obtener_id_desde_token)
 ):
     """Elimina permanentemente una oferta solo si no tiene canjes registrados."""
-    return service.eliminar_oferta(db, id_oferta)
+    return service.eliminar_oferta(db, id_oferta, usuario_id)
 
 
 # ==========================================
@@ -188,7 +197,7 @@ def actualizar_publicacion(
     usuario_id: int = Depends(obtener_id_desde_token)
 ):
     """Actualiza textos o permisos de comentarios de una publicación."""
-    return service.actualizar_publicacion(db, id_publicacion, datos)
+    return service.actualizar_publicacion(db, id_publicacion, datos, usuario_id)
 
 
 @router.delete("/publicaciones/{id_publicacion}")
@@ -198,7 +207,7 @@ def eliminar_publicacion(
     usuario_id: int = Depends(obtener_id_desde_token)
 ):
     """Elimina permanentemente una publicación del feed."""
-    return service.eliminar_publicacion(db, id_publicacion)
+    return service.eliminar_publicacion(db, id_publicacion, usuario_id)
 
 
 # ==========================================
@@ -294,7 +303,45 @@ def generar_token_qr(
 def canjear_qr(
     request: schemas.CanjearQRRequest,
     db: Session = Depends(get_db),
-    empleado_id: int = Depends(obtener_id_desde_token)
+    usuario: usuarios_models.Usuario = Depends(requiere_rol(ROLES_OPERACION)),
 ):
     """Desencripta el QR, audita los límites y efectúa la redención en el POS."""
-    return service.canjear_qr_logic(db, request, empleado_id)
+    return service.canjear_qr_logic(db, request, usuario.id)
+
+
+# ==========================================
+# REACCIONES (LIKES/DISLIKES)
+# ==========================================
+
+@router.post("/publicaciones/{id_publicacion}/reaccionar")
+def reaccionar(
+    id_publicacion: int,
+    request: schemas.ReaccionRequest,
+    db: Session = Depends(get_db),
+    usuario_id: int = Depends(obtener_id_desde_token)
+):
+    """Registra o actualiza la reacción del usuario a una publicación."""
+    try:
+        result = service.reaccionar_publicacion(
+            db, id_publicacion, usuario_id, request.tipo_reaccion
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# ==========================================
+# VALIDACIÓN QR PARA POS
+# ==========================================
+
+@router.post("/ofertas/validar-qr")
+def validar_qr(
+    request: schemas.ValidarQRRequest,
+    db: Session = Depends(get_db),
+    usuario: usuarios_models.Usuario = Depends(requiere_rol(ROLES_OPERACION)),
+):
+    """Valida el QR y retorna información de la oferta para el POS."""
+    try:
+        return service.validar_qr_logic(db, request.token_qr)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))

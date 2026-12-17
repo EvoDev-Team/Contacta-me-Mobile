@@ -83,18 +83,8 @@ _____________________________________________________________________
 
 admin1@circle.com
 carlos@negocio.com
+juan@gmail.com
+
+http://localhost:4200
 
 ______________________________________________________________________
-
-
-Usualmente, un main.py de nivel Senior/Enterprise SOLO contiene:
-
-Instanciación de la App: app = FastAPI(...)
-
-Middlewares: Configuración de CORS, seguridad (ej. limitación de peticiones/Rate Limiting) y registro de logs.
-
-Inclusión de Routers: Los app.include_router(...) para conectar todos los módulos (Usuarios, Agenda, Lealtad).
-
-Manejo de Excepciones Globales: Bloques de código que atrapan errores de base de datos y los convierten en mensajes JSON amigables para el celular.
-
-Eventos de Ciclo de Vida (Lifespan): Tareas que se ejecutan cuando el servidor se enciende (ej. conectar a Redis o iniciar conexión a la BD) o se apaga.

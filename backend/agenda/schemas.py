@@ -40,7 +40,7 @@ class CitaBase(BaseModel):
     fecha_hora_fin: datetime
     numero_bloques: int
     notas_internas: Optional[str] = None
-    estado: str = "Programada" 
+    estado: str = "programada" 
 
 class CitaCreate(CitaBase):
     id_servicio_disponible: Optional[int] = None

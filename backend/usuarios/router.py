@@ -6,54 +6,77 @@ from backend.core.database import get_db
 from backend.usuarios import models, schemas
 from backend.usuarios import models as usuarios_models
 from backend.negocios import models as negocios_models
-
-# 🌟 IMPORTAMOS LA SEGURIDAD DESDE AUTH
-from backend.auth.router import obtener_id_desde_token
+from backend.auth.dependencies import (
+    ROLES_ADMIN,
+    obtener_usuario_actual,
+    requiere_rol,
+)
 
 router = APIRouter(
     prefix="/api/usuarios",
     tags=["Usuarios"]
 )
 
+
 @router.get("/me/dashboard", response_model=schemas.DashboardResponse)
 def obtener_datos_dashboard(
-    db: Session = Depends(get_db), 
-    usuario_id: int = Depends(obtener_id_desde_token) # 🌟 USAMOS LA DEPENDENCIA IMPORTADA
+    db: Session = Depends(get_db),
+    usuario: usuarios_models.Usuario = Depends(obtener_usuario_actual),
 ):
     """
-    Consulta relacional para obtener los datos de bienvenida del Dueño.
+    Consulta relacional para obtener los datos de bienvenida por rol:
+    - admin: su negocio sembrado (Tienda de Administrador)
+    - dueno: el negocio donde es id_dueno
+    - empleado: negocio y sucursal resueltos desde EmpleadoSucursal aceptada
     """
-    usuario = db.query(usuarios_models.Usuario).filter(usuarios_models.Usuario.id == usuario_id).first()
-    if not usuario:
-        raise HTTPException(status_code=404, detail="Usuario no encontrado")
-
-    negocio = db.query(negocios_models.Negocio).filter(negocios_models.Negocio.id_dueno == usuario_id).first()
-    
     nombre_negocio = "Sin Negocio"
     nombre_sucursal = "Sin Sucursal"
-    id_negocio = None # 🌟 INICIALIZAMOS EL ID
-    
+    id_negocio = None
+    id_sucursal = None
+
+    negocio = None
+    sucursal = None
+
+    if usuario.es_admin_sistema:
+        negocio = db.query(negocios_models.Negocio).filter(
+            negocios_models.Negocio.id_dueno == usuario.id
+        ).first()
+    else:
+        negocio = db.query(negocios_models.Negocio).filter(
+            negocios_models.Negocio.id_dueno == usuario.id
+        ).first()
+
+        if not negocio:
+            empleado = db.query(negocios_models.EmpleadoSucursal).filter(
+                negocios_models.EmpleadoSucursal.id_usuario == usuario.id,
+                negocios_models.EmpleadoSucursal.estado_invitacion == "aceptada"
+            ).first()
+            if empleado:
+                sucursal = db.query(negocios_models.Sucursal).filter(
+                    negocios_models.Sucursal.id == empleado.id_sucursal
+                ).first()
+                if sucursal:
+                    negocio = db.query(negocios_models.Negocio).filter(
+                        negocios_models.Negocio.id == sucursal.id_negocio
+                    ).first()
+
     if negocio:
         nombre_negocio = negocio.nombre
-        id_negocio = negocio.id # 🌟 LO ASIGNAMOS
-        sucursal = db.query(negocios_models.Sucursal).filter(negocios_models.Sucursal.id_negocio == negocio.id).first()
+        id_negocio = negocio.id
+        if not sucursal:
+            sucursal = db.query(negocios_models.Sucursal).filter(
+                negocios_models.Sucursal.id_negocio == negocio.id
+            ).first()
         if sucursal:
             nombre_sucursal = sucursal.nombre
-        
-    # 🌟 SENSOR DE RASTREO BACKEND:
-    respuesta = {
-        "nombre_usuario": usuario.nombre,
-        "nombre_negocio": nombre_negocio,
-        "nombre_sucursal": nombre_sucursal,
-        "id_negocio": id_negocio 
-    }
-    print(f"🕵️ BACKEND ENVIANDO AL CELULAR: {respuesta}")
+            id_sucursal = sucursal.id
 
     return {
         "nombre_usuario": usuario.nombre,
         "nombre_negocio": nombre_negocio,
         "nombre_sucursal": nombre_sucursal,
-        "id_negocio": id_negocio # 🌟 LO DEVOLVEMOS PARA EL FRONTEND
+        "id_negocio": id_negocio,
+        "id_sucursal": id_sucursal,
     }
 
 
@@ -62,21 +85,34 @@ def crear_usuario(usuario: schemas.UsuarioCreate, db: Session = Depends(get_db))
     db_usuario = db.query(models.Usuario).filter(models.Usuario.correo == usuario.correo).first()
     if db_usuario:
         raise HTTPException(status_code=400, detail="El correo ya está registrado en Circle.")
-    
+
     nuevo_usuario = models.Usuario(**usuario.model_dump())
     db.add(nuevo_usuario)
     db.commit()
     db.refresh(nuevo_usuario)
     return nuevo_usuario
 
+
 @router.get("/", response_model=List[schemas.UsuarioResponse])
-def obtener_usuarios(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+def obtener_usuarios(
+    skip: int = 0,
+    limit: int = 100,
+    db: Session = Depends(get_db),
+    usuario: usuarios_models.Usuario = Depends(requiere_rol(ROLES_ADMIN)),
+):
     usuarios = db.query(models.Usuario).offset(skip).limit(limit).all()
     return usuarios
 
+
 @router.get("/{usuario_id}", response_model=schemas.UsuarioResponse)
-def obtener_usuario(usuario_id: int, db: Session = Depends(get_db)):
-    usuario = db.query(models.Usuario).filter(models.Usuario.id == usuario_id).first()
-    if usuario is None:
+def obtener_usuario(
+    usuario_id: int,
+    db: Session = Depends(get_db),
+    usuario: usuarios_models.Usuario = Depends(obtener_usuario_actual),
+):
+    if usuario.id != usuario_id and not usuario.es_admin_sistema:
+        raise HTTPException(status_code=403, detail="No tienes permisos para ver este usuario.")
+    usuario_db = db.query(models.Usuario).filter(models.Usuario.id == usuario_id).first()
+    if usuario_db is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado.")
-    return usuario
+    return usuario_db

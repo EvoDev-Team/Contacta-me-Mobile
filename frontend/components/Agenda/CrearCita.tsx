@@ -65,8 +65,8 @@ export const CrearCita = ({ visible, negocioId, onClose, onSave }: CrearCitaProp
       fecha_hora_fin: getLocalISOString(fechaHoraFin),
       numero_bloques: 2, 
       notas_internas: notasInternas,
-      estado: 'Programada',
-      id_servicio_producto: tipo === 'cita' ? idServicioSeleccionado : null,
+      estado: 'programada',
+      id_servicio_disponible: tipo === 'cita' ? idServicioSeleccionado : null,
       id_usuario_consumidor: clienteSeleccionado ? clienteSeleccionado.id : null
     };
     onSave(nuevaCita);

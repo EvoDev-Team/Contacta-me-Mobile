@@ -329,3 +329,39 @@ class CanjeResponse(BaseModel):
     sellos_otorgados: Optional[int] = None
     saldo_puntos_actual: float
     saldo_sellos_actual: int
+
+
+# ==========================================
+# SCHEMAS PARA REACCIONES (LIKES/DISLIKES)
+# ==========================================
+
+class ReaccionRequest(BaseModel):
+    """Payload para registrar una reacción (like/dislike) a una publicación."""
+    tipo_reaccion: str  # 'like' o 'dislike'
+
+
+class ReaccionResponse(BaseModel):
+    """Respuesta con conteos actualizados y reacción del usuario."""
+    likes: int
+    dislikes: int
+    reaccion_usuario: Optional[str] = None  # 'like', 'dislike', o None
+
+
+# ==========================================
+# SCHEMAS PARA VALIDACIÓN QR
+# ==========================================
+
+class ValidarQRRequest(BaseModel):
+    """Payload para validar un token QR desde el POS."""
+    token_qr: str
+
+
+class ValidarQRResponse(BaseModel):
+    """Información de la oferta validada para el POS."""
+    id_oferta: int
+    titulo: str
+    descripcion: Optional[str] = None
+    costo_en_puntos: Optional[float] = None
+    premio_en_puntos: Optional[float] = None
+    premio_en_sellos: Optional[int] = None
+    reglas: List[dict]  # Reglas con descuentos
