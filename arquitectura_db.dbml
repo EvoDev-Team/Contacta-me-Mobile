@@ -7,10 +7,10 @@ Table Usuarios {
   nombre varchar [not null]
   correo varchar [unique, not null]
   contrasena varchar [not null]
-  
+
   // Datos personales
   fecha_nacimiento date [note: "Python calcula la edad dinámicamente con este dato"]
-  
+
   // Desglose de dirección (Todos opcionales excepto CP)
   calle varchar
   numero_exterior varchar
@@ -24,7 +24,7 @@ Table Usuarios {
 
   // 👑 BANDERA DE SUPER ADMINISTRADOR
   es_admin_sistema boolean [not null, default: false, note: "Si es True, tiene acceso global a todo Circle"]
-  
+
   // ROLES DE NEGOCIO (Dinámicos):
   // Todos son consumidores. Eres dueño si tu ID está en Negocios.
   // Eres empleado si tu ID está en Empleados_Sucursal.
@@ -51,7 +51,7 @@ Table Negocios {
   nombre varchar [not null]
   descripcion varchar [note: "Descripción general del negocio para su perfil"]
   fecha_creacion timestamp [not null]
-  
+
   Indexes {
     id_dueno [name: 'idx_negocios_dueno']
   }
@@ -62,7 +62,7 @@ Table Sucursales {
   id int [pk, increment]
   id_negocio int [not null, ref: > Negocios.id]
   nombre varchar [not null]
-  
+
   // Desglose de dirección (Obligatorios)
   calle varchar [not null]
   numero_exterior varchar [not null]
@@ -72,7 +72,7 @@ Table Sucursales {
   estado varchar [not null]
   pais varchar [not null, default: "'México'"]
   codigo_postal varchar [not null]
-  
+
   // Caché de rendimiento para la App Móvil
   calificacion_promedio decimal [note: "Ej: 4.8 - Actualizado por Python automáticamente"]
   total_resenas int [note: "Cuánta gente ha calificado esta sucursal"]
@@ -122,7 +122,7 @@ Table Servicios_Disponibles {
   id int [pk, increment]
   id_servicio_producto int [not null, ref: > Servicios_Productos.id]
   id_sucursal int [not null, ref: > Sucursales.id]
-  
+
 }
 
 
@@ -212,7 +212,7 @@ Table Ofertas {
   costo_en_puntos decimal [default: null, note: "Si tiene valor, la oferta funciona como una recompensa que se 'compra' descontando saldo de la cartera"]
   premio_en_puntos decimal [default: null, note: "Puntos que se otorgan al canjear la oferta via QR"]
   premio_en_sellos int [default: null, note: "Sellos que se otorgan al canjear la oferta via QR"]
-  
+
   // Control manual de la promoción
   estado varchar [not null, default: "'activa'", note: "Ej: 'activa', 'pausada', 'finalizada', 'eliminada'. Permite al dueño apagarla manualmente independientemente de las fechas."]
 }
@@ -258,13 +258,13 @@ Table Historial_Uso_Ofertas {
 Table Configuracion_Lealtad {
   id int [pk, increment]
   id_negocio int [not null, unique, ref: > Negocios.id, note: "Un negocio tiene 1 sola configuración global"]
-  
+
   // Regla 1: Ticket ($ gastado)
   tasa_puntos_por_peso decimal [default: 0, note: "Ej: 1.0 = 1 punto por cada $1"]
-  
+
   // Regla 2: Visitas (Sellos)
   puntos_por_visita int [default: 0, note: "Ej: 1 sello/punto por cada transacción completada"]
-  
+
   // Regla de caducidad
   meses_vigencia_puntos int [default: 12]
 }
@@ -282,11 +282,11 @@ Table Carteras_Lealtad {
   id int [pk, increment]
   id_usuario_consumidor int [not null, ref: > Usuarios.id]
   id_negocio int [not null, ref: > Negocios.id]
-  
+
   saldo_puntos decimal [default: 0.0]
   saldo_sellos int [default: 0]
   fecha_ultima_acumulacion timestamp
-  
+
   Indexes {
     (id_usuario_consumidor, id_negocio) [unique, name: 'idx_cartera_unica_por_negocio']
   }
@@ -297,7 +297,7 @@ Table Historial_Movimientos_Lealtad {
   id int [pk, increment]
   id_cartera int [not null, ref: > Carteras_Lealtad.id]
   id_transaccion int [ref: > Transacciones.id, note: "Puede ser Nulo si los puntos se dieron por compensación/regalo"]
-  
+
   tipo_movimiento varchar [not null, note: "'acumulacion', 'canje' o 'caducidad'"]
   monto_puntos decimal [default: 0.0]
   monto_sellos int [default: 0]
@@ -314,9 +314,9 @@ Table Soluciones {
   id int [pk, increment]
   nombre varchar [not null, note: "Ej: 'Agenda', 'Lealtad', 'Inventario'"]
   descripcion varchar
-  
+
   ruta_frontend varchar [note: "La ruta de navegación, ej: '/agenda'"]
-  
+
   // Control de Acceso
   es_premium_exclusiva boolean [not null, default: false, note: "Si es True, el plan Gratis no puede verla ni instalarla"]
   activa_en_catalogo boolean [not null, default: true, note: "Para ocultar herramientas que están en mantenimiento o 'Próximamente'"]
@@ -327,10 +327,10 @@ Table Negocios_Soluciones {
   id int [pk, increment]
   id_negocio int [not null, ref: > Negocios.id]
   id_solucion int [not null, ref: > Soluciones.id]
-  
+
   fecha_instalacion timestamp [not null, note: "Cuándo se agregó al menú radial"]
   esta_activa boolean [not null, default: true, note: "Permite apagar la herramienta sin borrar los datos del cliente"]
-  
+
   Indexes {
     // Evita que un negocio instale la misma solución dos veces
     (id_negocio, id_solucion) [unique, name: 'idx_negocio_solucion_unica']
@@ -344,17 +344,17 @@ Table Negocios_Soluciones {
 Table Publicaciones {
   id int [pk, increment]
   id_negocio int [not null, ref: > Negocios.id, note: "La publicación se muestra a nivel negocio global"]
-  
+
   // 🌟 EL ENLACE MÁGICO
   id_oferta int [ref: > Ofertas.id, note: "Opcional: Si la publicación es para anunciar un descuento, se enlaza aquí para heredar toda la lógica NxN, caducidad y whitelist"]
-  
+
   titulo varchar [not null, note: "Ej: '¡Gran promoción de verano!'"]
   descripcion varchar [not null, note: "El texto descriptivo de la publicación"]
   url_imagen varchar [note: "Imagen promocional o flyer"]
-  
+
   habilitar_comentarios boolean [not null, default: true, note: "El dueño decide si los clientes pueden comentar"]
   fecha_publicacion timestamp [not null]
-  
+
   // Sistema de reacciones
   likes int [not null, default: 0, note: "Conteo de likes"]
   dislikes int [not null, default: 0, note: "Conteo de dislikes"]
@@ -366,7 +366,7 @@ Table Publicaciones_Reacciones {
   id_usuario int [not null, ref: > Usuarios.id]
   tipo_reaccion varchar [not null, note: "'like' o 'dislike'"]
   fecha_reaccion timestamp [not null]
-  
+
   Indexes {
     (id_publicacion, id_usuario) [unique, name: 'idx_reaccion_unica']
   }
@@ -374,18 +374,18 @@ Table Publicaciones_Reacciones {
 
 Table Comentarios {
   id int [pk, increment]
-  
+
   // 🌟 PATRÓN DE ARCO EXCLUSIVO (Exclusive Arc)
   id_publicacion int [ref: > Publicaciones.id, note: "Nulo si el comentario se hace directamente en la vista de una Oferta"]
   id_oferta int [ref: > Ofertas.id, note: "Nulo si el comentario se hace directamente en un Post del Feed"]
-  
+
   id_usuario_consumidor int [not null, ref: > Usuarios.id]
   texto_comentario varchar [not null]
   fecha_comentario timestamp [not null]
-  
+
   // Borrado Lógico (Soft Delete)
   esta_oculto boolean [not null, default: false, note: "Si es True, desaparece del feed, pero se mantiene en BD."]
-  
+
   Note: "REGLA: Al crear esta tabla en SQL, se debe añadir -> CHECK ((id_publicacion IS NOT NULL AND id_oferta IS NULL) OR (id_publicacion IS NULL AND id_oferta IS NOT NULL))"
 }
 
@@ -406,12 +406,12 @@ Table Sesiones_Caja {
   id int [pk, increment]
   id_caja_fisica int [not null, ref: > Cajas_Fisicas.id]
   id_usuario int [not null, ref: > Usuarios.id, note: "Empleado responsable del turno"]
-  
+
   fondo_inicial decimal [not null, default: 0.0]
   fecha_apertura timestamp [not null]
-  
+
   // Nulos mientras el turno siga abierto
-  fecha_cierre timestamp 
+  fecha_cierre timestamp
   efectivo_contado_al_cierre decimal [note: "Dato duro (contado físicamente). El descuadre lo calcula el backend"]
 }
 
@@ -419,7 +419,7 @@ Table Sesiones_Caja {
 Table Movimientos_Efectivo {
   id int [pk, increment]
   id_sesion_caja int [not null, ref: > Sesiones_Caja.id]
-  
+
   tipo_movimiento varchar [not null, note: "'ingreso' o 'egreso'"]
   monto decimal [not null]
   concepto varchar [not null, note: "Ej: 'Pago de proveedor de agua', 'Morralla extra'"]
@@ -429,16 +429,16 @@ Table Movimientos_Efectivo {
 Table Transacciones {
   id int [pk, increment]
   id_usuario_consumidor int [ref: > Usuarios.id]
-  
+
   // EL ENLACE MÁGICO AL CORTE DE CAJA (Opcional)
   id_sesion_caja int [ref: > Sesiones_Caja.id, note: "Si es Nulo, fue una transacción digital 24/7 sin caja abierta"]
-  
+
   monto_total decimal [not null, note: "Suma de todos los subtotal de la venta"]
-  
+
   // ATRIBUTOS FINANCIEROS AUDITABLES
   metodo_pago varchar [not null, note: "Ej: 'efectivo', 'tarjeta', 'transferencia', 'puntos'"]
   estado_pago varchar [not null, default: "'completado'", note: "Ej: 'completado', 'pendiente', 'reembolsado'"]
-  
+
   fecha_transaccion timestamp [not null]
 }
 

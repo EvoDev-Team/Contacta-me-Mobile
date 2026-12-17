@@ -11,7 +11,7 @@ class ConsumidorBusqueda(BaseModel):
     id: int
     nombre: str
     correo: str
-    
+
     class Config:
         from_attributes = True
 
@@ -40,7 +40,7 @@ class CitaBase(BaseModel):
     fecha_hora_fin: datetime
     numero_bloques: int
     notas_internas: Optional[str] = None
-    estado: str = "programada" 
+    estado: str = "programada"
 
 class CitaCreate(CitaBase):
     id_servicio_disponible: Optional[int] = None
@@ -55,9 +55,9 @@ class CitaUpdate(BaseModel):
 
 class CitaResponse(CitaBase):
     id: int
-    tipo: str 
+    tipo: str
     consumidores_vinculados: List[ConsumidorBusqueda] = []
-    
+
     class Config:
         from_attributes = True
 

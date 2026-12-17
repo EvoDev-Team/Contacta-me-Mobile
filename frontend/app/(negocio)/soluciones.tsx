@@ -9,7 +9,58 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { puede } from '../../utils/roles';
 import { solucionesService } from '../../features/soluciones/solucionesService';
 
+type RutaSolucion = '/agenda' | '/lealtad';
+
+const UI_SOLUCIONES: Record<RutaSolucion, {
+  iconName: string;
+  watermarkIconName: string;
+  gradientColors: readonly [string, string, ...string[]];
+  shadowColor: string;
+  descripcion: string;
+  icono: string;
+}> = {
+  '/agenda': {
+    iconName: 'calendar',
+    watermarkIconName: 'calendar-outline',
+    gradientColors: ['#1e3a8a', '#3b82f6', '#00d4ff'],
+    shadowColor: '#3b82f6',
+    descripcion: 'Gestión inteligente de citas y reservas en tiempo real.',
+    icono: 'calendar',
+  },
+  '/lealtad': {
+    iconName: 'star',
+    watermarkIconName: 'star-outline',
+    gradientColors: ['#4c1d95', '#8b5cf6', '#d946ef'],
+    shadowColor: '#8b5cf6',
+    descripcion: 'Fideliza a tus clientes con puntos, sellos y ofertas dinámicas.',
+    icono: 'star',
+  },
+};
+
+const esRutaConocida = (ruta: string | null | undefined): ruta is RutaSolucion =>
+  ruta === '/agenda' || ruta === '/lealtad';
+
 interface TarjetaSolucion {
+  id: number;
+  nombre: string;
+  ruta: RutaSolucion;
+  iconName: string;
+  watermarkIconName: string;
+  gradientColors: readonly [string, string, ...string[]];
+  shadowColor: string;
+  descripcion: string;
+  icono: string;
+}
+
+interface SolucionCatalogo {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  ruta_frontend: string | null;
+  es_premium_exclusiva: boolean;
+}
+
+interface SolucionEnProceso {
   id: number;
   nombre: string;
   ruta: string;
@@ -18,52 +69,81 @@ interface TarjetaSolucion {
 
 export default function SolucionesScreen() {
   const { addHerramienta, removeHerramienta, setHerramientas, negocioId, rol } = useAuthStore();
-  const [solucionEnProceso, setSolucionEnProceso] = useState<TarjetaSolucion | null>(null);
+  const [solucionEnProceso, setSolucionEnProceso] = useState<SolucionEnProceso | null>(null);
+  const [tarjetas, setTarjetas] = useState<TarjetaSolucion[]>([]);
   const [instaladas, setInstaladas] = useState<number[]>([]);
   const [procesandoId, setProcesandoId] = useState<number | null>(null);
 
-  const cargarInstaladas = useCallback(async () => {
+  const cargarSoluciones = useCallback(async () => {
     if (!negocioId) {
+      setTarjetas([]);
       setInstaladas([]);
       setHerramientas([]);
       return;
     }
     try {
-      const solucionesDb = await solucionesService.obtenerSoluciones(negocioId);
+      const [catalogoData, solucionesDb] = await Promise.all([
+        solucionesService.obtenerCatalogoSoluciones(),
+        solucionesService.obtenerSoluciones(negocioId),
+      ]);
+
+      const tarjetasCatalogo = (catalogoData as SolucionCatalogo[]).reduce<TarjetaSolucion[]>((acc, solucion) => {
+        const ruta = solucion.ruta_frontend;
+        if (!esRutaConocida(ruta)) return acc;
+        const ui = UI_SOLUCIONES[ruta];
+        acc.push({
+          id: solucion.id,
+          nombre: solucion.nombre,
+          ruta,
+          iconName: ui.iconName,
+          watermarkIconName: ui.watermarkIconName,
+          gradientColors: ui.gradientColors,
+          shadowColor: ui.shadowColor,
+          descripcion: ui.descripcion,
+          icono: ui.icono,
+        });
+        return acc;
+      }, []);
 
       const herramientasFormateadas = solucionesDb.map((item: any) => {
-        let iconoAsignado = 'apps-outline';
-        if (item.solucion.nombre.toLowerCase() === 'agenda') iconoAsignado = 'calendar';
-        if (item.solucion.nombre.toLowerCase() === 'lealtad') iconoAsignado = 'star';
+        const ruta = item.solucion.ruta_frontend || `/${item.solucion.nombre.toLowerCase()}`;
+        const iconoAsignado = esRutaConocida(ruta) ? UI_SOLUCIONES[ruta].icono : 'apps-outline';
 
         return {
           id: item.solucion.id,
           nombre: item.solucion.nombre,
-          ruta: item.solucion.ruta_frontend || `/${item.solucion.nombre.toLowerCase()}`,
-          icono: iconoAsignado
+          ruta,
+          icono: iconoAsignado,
         };
       });
 
+      setTarjetas(tarjetasCatalogo);
       setHerramientas(herramientasFormateadas);
       setInstaladas(solucionesDb.map((item: any) => item.solucion.id));
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'No se pudieron cargar las soluciones instaladas.');
+      setTarjetas([]);
+      Alert.alert('Error', error.message || 'No se pudieron cargar las soluciones.');
     }
   }, [negocioId, setHerramientas]);
 
   useFocusEffect(
     useCallback(() => {
       if (!puede(rol, 'instalar_soluciones')) return;
-      cargarInstaladas();
-    }, [cargarInstaladas, rol])
+      cargarSoluciones();
+    }, [cargarSoluciones, rol])
   );
 
   if (!puede(rol, 'instalar_soluciones')) {
     return <Redirect href="/inicio" />;
   }
 
-  const handleStartInstall = (id: number, nombre: string, ruta: string, icono: string) => {
-    setSolucionEnProceso({ id, nombre, ruta, icono });
+  const handleStartInstall = (tarjeta: TarjetaSolucion) => {
+    setSolucionEnProceso({
+      id: tarjeta.id,
+      nombre: tarjeta.nombre,
+      ruta: tarjeta.ruta,
+      icono: tarjeta.icono,
+    });
   };
 
   const handleCancelInstall = () => {
@@ -118,7 +198,7 @@ export default function SolucionesScreen() {
               setProcesandoId(tarjeta.id);
               await solucionesService.desinstalarSolucion(negocioId, tarjeta.id);
               removeHerramienta(tarjeta.id);
-              await cargarInstaladas();
+              await cargarSoluciones();
               Alert.alert("Éxito", `${tarjeta.nombre} se removió correctamente.`);
             } catch (error: any) {
               Alert.alert("Error", error.message);
@@ -131,14 +211,9 @@ export default function SolucionesScreen() {
     );
   };
 
-  const tarjetas: TarjetaSolucion[] = [
-    { id: 1, nombre: 'Agenda', ruta: '/agenda', icono: 'calendar' },
-    { id: 2, nombre: 'Lealtad', ruta: '/lealtad', icono: 'star' },
-  ];
-
   const renderBotonDesinstalar = (tarjeta: TarjetaSolucion) => {
     if (procesandoId === tarjeta.id) {
-      return <ActivityIndicator color="#dc2626" style={styles.procesando} />;
+      return <ActivityIndicator color="#dc2626" />;
     }
     return (
       <ButtonCleanUI
@@ -150,9 +225,6 @@ export default function SolucionesScreen() {
     );
   };
 
-  const agendaInstalada = instaladas.includes(tarjetas[0].id);
-  const lealtadInstalada = instaladas.includes(tarjetas[1].id);
-
   return (
     <View style={styles.container}>
 
@@ -161,34 +233,34 @@ export default function SolucionesScreen() {
         <Text style={styles.subtitle}>Potencia tu negocio con nuevas herramientas digitales de alto nivel.</Text>
       </View>
 
-      <ScrollView style={styles.catalogContainer} showsVerticalScrollIndicator={false}>
-
-        <ButtonCardSolucion
-          title="Agenda"
-          description={agendaInstalada ? "Instalada · Toca para abrir la herramienta." : "Gestión inteligente de citas y reservas en tiempo real."}
-          iconName="calendar"
-          watermarkIconName="calendar-outline"
-          gradientColors={['#1e3a8a', '#3b82f6', '#00d4ff']}
-          shadowColor="#3b82f6"
-          onPress={() => agendaInstalada
-            ? router.push(tarjetas[0].ruta as Href)
-            : handleStartInstall(tarjetas[0].id, tarjetas[0].nombre, tarjetas[0].ruta, tarjetas[0].icono)}
-        />
-        {agendaInstalada ? renderBotonDesinstalar(tarjetas[0]) : null}
-
-        <ButtonCardSolucion
-          title="Lealtad"
-          description={lealtadInstalada ? "Instalada · Toca para abrir la herramienta." : "Fideliza a tus clientes con puntos, sellos y ofertas dinámicas."}
-          iconName="star"
-          watermarkIconName="star-outline"
-          gradientColors={['#4c1d95', '#8b5cf6', '#d946ef']}
-          shadowColor="#8b5cf6"
-          onPress={() => lealtadInstalada
-            ? router.push(tarjetas[1].ruta as Href)
-            : handleStartInstall(tarjetas[1].id, tarjetas[1].nombre, tarjetas[1].ruta, tarjetas[1].icono)}
-        />
-        {lealtadInstalada ? renderBotonDesinstalar(tarjetas[1]) : null}
-
+      <ScrollView
+        style={styles.catalogContainer}
+        contentContainerStyle={{ paddingBottom: 24 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {tarjetas.map((tarjeta) => {
+          const estaInstalada = instaladas.includes(tarjeta.id);
+          return (
+            <React.Fragment key={tarjeta.id}>
+              <ButtonCardSolucion
+                title={tarjeta.nombre}
+                description={estaInstalada ? "Instalada · Toca para abrir la herramienta." : tarjeta.descripcion}
+                iconName={tarjeta.iconName}
+                watermarkIconName={tarjeta.watermarkIconName}
+                gradientColors={tarjeta.gradientColors}
+                shadowColor={tarjeta.shadowColor}
+                onPress={() => estaInstalada
+                  ? router.push(tarjeta.ruta as Href)
+                  : handleStartInstall(tarjeta)}
+              />
+              {estaInstalada ? (
+                <View style={styles.accionesTarjeta}>
+                  {renderBotonDesinstalar(tarjeta)}
+                </View>
+              ) : null}
+            </React.Fragment>
+          );
+        })}
       </ScrollView>
 
       <BannerTemp
@@ -208,5 +280,5 @@ const styles = StyleSheet.create({
   title: { fontSize: 34, fontWeight: '800', color: '#0f172a', letterSpacing: 0.5, textShadowColor: 'rgba(0, 0, 0, 0.05)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 },
   subtitle: { fontSize: 16, color: '#475569', marginTop: 10, lineHeight: 24, fontWeight: '400', letterSpacing: 0.3 },
   catalogContainer: { flex: 1, width: '100%' },
-  procesando: { marginVertical: 10 }
+  accionesTarjeta: { marginTop: 8, marginBottom: 24, width: '100%' }
 });

@@ -9,8 +9,10 @@ from backend.negocios import models as negocios_models
 from backend.auth.dependencies import (
     ROLES_ADMIN,
     obtener_usuario_actual,
+    requiere_admin,
     requiere_rol,
 )
+from backend.auth.security import hash_password
 
 router = APIRouter(
     prefix="/api/usuarios",
@@ -81,12 +83,19 @@ def obtener_datos_dashboard(
 
 
 @router.post("/", response_model=schemas.UsuarioResponse, status_code=status.HTTP_201_CREATED)
-def crear_usuario(usuario: schemas.UsuarioCreate, db: Session = Depends(get_db)):
+def crear_usuario(
+    usuario: schemas.UsuarioCreate,
+    db: Session = Depends(get_db),
+    usuario_admin: usuarios_models.Usuario = Depends(requiere_admin),
+):
     db_usuario = db.query(models.Usuario).filter(models.Usuario.correo == usuario.correo).first()
     if db_usuario:
         raise HTTPException(status_code=400, detail="El correo ya está registrado en Circle.")
 
-    nuevo_usuario = models.Usuario(**usuario.model_dump())
+    datos = usuario.model_dump()
+    datos["contrasena"] = hash_password(datos["contrasena"])
+    datos["es_admin_sistema"] = False
+    nuevo_usuario = models.Usuario(**datos)
     db.add(nuevo_usuario)
     db.commit()
     db.refresh(nuevo_usuario)

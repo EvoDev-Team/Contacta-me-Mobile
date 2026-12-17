@@ -1,8 +1,8 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '../store/useAuthStore';
 
-const IP_COMPUTADORA = '10.0.2.2'; 
-const BACKEND_URL = `http://${IP_COMPUTADORA}:8000/api/`;
+const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:8000/api/';
+const BACKEND_URL = API_URL.endsWith('/') ? API_URL : `${API_URL}/`;
 
 export const apiClient = axios.create({
   baseURL: BACKEND_URL,

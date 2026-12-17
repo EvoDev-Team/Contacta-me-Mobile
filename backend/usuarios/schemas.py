@@ -39,8 +39,6 @@ class UsuarioBase(BaseModel):
     estado: Optional[str] = None
     pais: str = "México"
     codigo_postal: str
-    
-    es_admin_sistema: bool = False
 
 # Schema para CREAR un usuario (Exige la contraseña)
 class UsuarioCreate(UsuarioBase):
@@ -50,6 +48,7 @@ class UsuarioCreate(UsuarioBase):
 class UsuarioResponse(UsuarioBase):
     id: int
     fecha_registro: datetime
+    es_admin_sistema: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 

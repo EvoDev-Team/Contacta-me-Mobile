@@ -7,7 +7,7 @@ Circle es un ecosistema SaaS para pequeños y medianos negocios. Los dueños se 
 **Stack:**
 - **Backend:** Python 3.12 + FastAPI + SQLAlchemy + Pydantic v2 + PostgreSQL 5432 (BD `circle_db`)
 - **Auth:** JWT HS256 (`python-jose`) con access + refresh; hash con `bcrypt` nativo (no passlib)
-- **Frontend:** Expo SDK `~54.0.33`, React Native `0.81.5`, React `19.1.0`, TypeScript `~5.9.2`, Expo Router `~6.0.23` (`typedRoutes` activo), Zustand `^5.0.13`, Axios, Reanimated `~4.1.1`
+- **Frontend:** Expo SDK `~54.0.37`, React Native `0.81.5`, React `19.1.0`, TypeScript `~5.9.2`, Expo Router `~6.0.24` (`typedRoutes` activo), Zustand `^5.0.13`, Axios, Reanimated `~4.1.1`
 - **Estructura monorepo:** `backend/` y `frontend/` en la raíz
 - **Memoria persistente:** Engram (proyecto `circle`)
 
@@ -48,7 +48,7 @@ La seguridad real vive en el backend (`backend/auth/dependencies.py`):
 - `requiere_rol([...])` / `requiere_admin`: 403 si el rol no está permitido.
 - `verificar_acceso_negocio(db, id_negocio, usuario, roles)` / `requiere_acceso_negocio(roles)`: valida dueño, empleado aceptado con `permisos = 'solo_operacion'`, o admin (acceso global). 403 si no corresponde.
 - Matriz: operación (agenda, lealtad) → `dueno`, `empleado`, `admin`; gestión (instalar/desinstalar soluciones, configuración del negocio) → `dueno`, `admin`; panel global → `admin` (`es_admin_sistema`).
-- `GET /api/usuarios/` restringido a admin; `GET /api/usuarios/me/dashboard` resuelve negocio/sucursal para dueño, empleado (vía `EmpleadoSucursal`) y admin (su "Tienda de Administrador").
+- `GET /api/usuarios/` y `POST /api/usuarios/` restringidos a admin; `POST` hashea la contraseña con `hash_password` y fuerza `es_admin_sistema = False` (el campo no se acepta en `UsuarioCreate`, solo se devuelve en `UsuarioResponse`). `GET /api/usuarios/me/dashboard` resuelve negocio/sucursal para dueño, empleado (vía `EmpleadoSucursal`) y admin (su "Tienda de Administrador").
 - El frontend usa `utils/roles.ts:puede(rol, accion)` solo como UX; nunca es la defensa.
 
 **Tokens:** `ACCESS_TOKEN_EXPIRE_MINUTES = 30` y `REFRESH_TOKEN_EXPIRE_DAYS = 7` por defecto (`backend/core/config.py`). `/auth/refresh` emite un par nuevo (rotación) → sesión deslizante de 7 días de inactividad.
@@ -63,7 +63,7 @@ La seguridad real vive en el backend (`backend/auth/dependencies.py`):
 | **UI Library** | `frontend/ui/` | Átomos: Button (5 estilos), RadialMenu, Fondo, DropdownButton, Icons, BuscadorUsuarios (stubs `Input/` y `BottomTabs/` eliminados) |
 | **Store** | `frontend/store/useAuthStore.ts` | Estado global Zustand: `token`, `refreshToken`, `userName`, `rol`, `negocioName`, `sucursalName`, `negocioId`, `sucursalId`, `herramientasActivas`, `sesionHidratada` + persistencia con `expo-secure-store` (`sessionStorage.ts`) |
 | **Helpers** | `frontend/utils/roles.ts` | `homePorRol`, `puede(rol, accion)` (UX) y tipos de rol |
-| **API Client** | `frontend/api/apiClient.ts` | Axios con `baseURL` hardcodeada `http://10.0.2.2:8000/api/` (solo emulador Android); cola de refresh en 401 que actualiza tokens persistidos |
+| **API Client** | `frontend/api/apiClient.ts` | Axios con `baseURL` desde `EXPO_PUBLIC_API_URL` (fallback `http://10.0.2.2:8000/api/` para emulador Android; ver `frontend/.env.example`), barra final normalizada, usado también en el refresh; cola de refresh en 401 que actualiza tokens persistidos |
 | **Constantes** | `frontend/constants/theme.ts` | Tokens de color y fuentes |
 | **Animaciones** | `frontend/animations/` | `loginAnimation` |
 | **Identidad** | `frontend/app.json` | `scheme: "frontend"`, `typedRoutes: true`, `reactCompiler: true`, plugin `expo-secure-store` |
@@ -76,6 +76,7 @@ La seguridad real vive en el backend (`backend/auth/dependencies.py`):
 - `(admin)`: Stack con guard `admin`; `/admin` usa `RadialMenuHome` (Biblioteca UI fija, Usuarios, Negocios, Herramientas, Configuración) + selector de contexto "Administrando: <negocio> · <sucursal>". `/biblioteca-ui` reemplaza a `/sandbox` (contenido actual de la Biblioteca UI).
 - Admin guarda `negocioId`, `negocioName`, `sucursalId`, `sucursalName` en Zustand y puede operar `/agenda` y `/lealtad` del negocio elegido.
 - URLs `/agenda` y `/lealtad` se conservan; `/sandbox` y `/vistaUnUI` eliminados.
+- `/soluciones` (dueño): carga catálogo + instaladas del backend; tarjetas derivadas del catálogo por `ruta_frontend` (`/agenda`, `/lealtad`) con ids reales (sin ids hardcodeados); instala y desinstala con confirmación. `ConfigNegocio` ya no gestiona herramientas. `/admin/herramientas` hace lo mismo para admin.
 - Sesión persistida en `expo-secure-store` y hidratada con splash antes de renderizar rutas (TTL efectivo: ventana deslizante de 7 días del refresh token).
 - Navegación tipada con `typedRoutes` (sin `as any` en rutas); `.expo/types/router.d.ts` se regenera al cambiar rutas.
 
@@ -126,6 +127,11 @@ backend\venv\Scripts\activate
 uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 
 # Solo Frontend
+# La URL del API se configura en frontend/.env (copiar de frontend/.env.example):
+#   EXPO_PUBLIC_API_URL=http://10.0.2.2:8000/api/      (emulador Android)
+#   EXPO_PUBLIC_API_URL=http://192.168.1.50:8000/api/  (dispositivo físico en LAN)
+# Las variables EXPO_PUBLIC_* se incrustan al compilar el bundle: reiniciar `expo start`
+# (con `-c` si no toma el cambio) tras editar `.env`.
 cd frontend && npx expo start
 
 # Verificación de tipos del frontend
@@ -161,7 +167,7 @@ El proyecto está en **contexto ideal** cuando se cumplen todas estas condicione
 3. **Fuente de verdad revisada**: `arquitectura_db.dbml`, modelos de backend y BD real están alineados; si hay cambios de esquema, están aprobados junto con el reset/seed.
 4. **Permisos definidos**: matriz de roles (`admin`, `dueno`, `empleado`, `consumidor`) confirmada y con su contraparte en backend (`requiere_rol` → 403).
 5. **Diseño protegido**: cualquier refactor indica explícitamente qué diseños se conservan (fondos, RadialMenu, login, Agenda, Lealtad).
-6. **Plan escrito**: el plan vive en `C:\Users\spiqu\.opencode\plan\` con decisiones, cambios, validación y política de uso de agentes.
+6. **Plan escrito**: el plan vigente vive en `C:\Users\spiqu\.opencode\plan\Plan_Activo.md` (y el prompt en `Prompt_Activo.md`) con decisiones, cambios, validación y política de uso de agentes.
 7. **Validación definida**: comandos de verificación (p. ej. `npx tsc --noEmit`, reset + seed, prueba por rol).
 
 Si falta cualquiera de los 7 puntos, **no se implementa**: se pregunta primero.
@@ -186,6 +192,7 @@ La paleta completa con todas las tonalidades (lime, emerald, sky, tan, lavender,
 
 ### Implementado (resumen)
 - **Auth JWT completa** (HS256, bcrypt nativo, refresh con rotación, interceptor frontend con cola).
+- **Seguridad de usuarios**: `GET/POST /api/usuarios/` solo admin; `POST` hashea la contraseña y no permite setear `es_admin_sistema`.
 - **Roles, seguridad real y panel admin**: dependencias de autorización en backend (`requiere_rol`, `requiere_acceso_negocio`, `requiere_admin` → 401/403), protección de `negocios`, `agenda`, `lealtad`, `GET /api/usuarios/`, nuevos endpoints `/api/admin/negocios` y `/api/admin/usuarios`, dashboard resuelto para empleado/admin, seed "Tienda de Administrador", frontend reorganizado en `(auth)`, `(consumidor)`, `(negocio)`, `(admin)` con guards, `puede(rol, accion)`, persistencia SecureStore, `/biblioteca-ui`, CRUD de herramientas admin y correcciones DBML/modelos (`CheckConstraint` de arco exclusivo, not null, nombres, estados de citas en minúsculas).
 - **Lealtad v2**: ofertas NxN multi-producto/multi-sucursal, publicaciones, comentarios con arco exclusivo, reacciones, canje QR con premios, configuración wallet con productos estrella, soft delete de ofertas, vigencia de puntos.
 - **Agenda**: citas, detección de empalmes, vinculación de consumidores y servicios.
@@ -194,14 +201,12 @@ La paleta completa con todas las tonalidades (lime, emerald, sky, tan, lavender,
 - Historial detallado de cambios: git y `.opencode/plans/`.
 
 ### Pendientes
-- [x] Plan de roles/seguridad/admin implementado (`C:\Users\spiqu\.opencode\plan\circle-roles-frontend-backend.md`).
 - [ ] Implementar `backend/modulos/` — validadores de límites Gratis vs Premium.
 - [ ] Migrar/actualizar `arquitectura.md`.
 - [ ] Rate limiting en middlewares de `main.py`.
 - [ ] Revisar opción de `ignore scripts` para seguridad (npm).
 
 ### Deuda técnica / riesgos conocidos
-- **IP hardcodeada** `http://10.0.2.2:8000/api/` en `apiClient.ts` (solo funciona en emulador Android).
 - **CORS** `allow_origins=["*"]` con `allow_credentials=True` en `main.py`.
 - **Secretos con fallback en código** (`SECRET_KEY` en `core/config.py`; claves de QR en `lealtad/config.py`).
 - **Sin tests automatizados** en el repo.
@@ -221,19 +226,19 @@ La paleta completa con todas las tonalidades (lime, emerald, sky, tan, lavender,
 - **Activar venv:** `backend\venv\Scripts\activate`
 - **Variables de entorno (`backend/.env`, gitignoreado):** `DB_PASSWORD`, `SECRET_KEY`, `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS`, `QR_SECRET_KEY`, `QR_EXPIRATION_MINUTES`.
 
-## Archivos de Trabajo (Plan / Prompt / Iniciador)
+## Archivos de Trabajo (Plan Activo / Prompt Activo / Respaldo)
 
-Cada tarea mediana o grande se maneja con tres piezas en `C:\Users\spiqu\.opencode\plan\`:
+En `C:\Users\spiqu\.opencode\plan\` existen **solo 3 archivos**:
 
-1. **Plan** (`<tema>.md`): decisiones cerradas, alcance, arquitectura y validación.
-2. **Prompt de ejecución** (`<tema>-prompt-ejecucion.md`): instrucciones detalladas para el agente ejecutor.
-3. **Texto iniciador**: mensaje corto que apunta al plan y al prompt.
+1. **`Plan_Activo.md`**: plan de la tanda actual del ejecutor (decisiones cerradas, alcance, archivos, validación y política de agentes). Se sobrescribe en cada nueva tanda.
+2. **`Prompt_Activo.md`**: prompt detallado de la tanda actual. Se sobrescribe igual.
+3. **`Respaldo.md`**: notas temporales mientras termina un plan o se actualiza `AGENTS.md`. No es fuente de verdad; se vacía al integrar.
 
-**Plan ejecutado:**
-- Plan: `C:\Users\spiqu\.opencode\plan\circle-roles-frontend-backend.md`
-- Prompt: `C:\Users\spiqu\.opencode\plan\circle-prompt-ejecucion.md`
-
-Planes históricos del proyecto: `.opencode/plans/`.
+Reglas:
+- El conocimiento durable del proyecto vive en `AGENTS.md`; los archivos activos contienen solo información del momento.
+- El **texto iniciador** es corto y apunta a `Plan_Activo.md` y `Prompt_Activo.md`.
+- No crear planes históricos sueltos en esa carpeta; los históricos del proyecto están en `.opencode/plans/`.
+- Al terminar una tanda: integrar resultados en `AGENTS.md`, dejar los activos como plantilla "sin plan activo" y limpiar `Respaldo.md`.
 
 ### Uso de agentes (subagentes)
 
