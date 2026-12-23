@@ -10,6 +10,7 @@ Circle es un ecosistema SaaS para pequeños y medianos negocios. Los dueños se 
 - **Frontend:** Expo SDK `~54.0.37`, React Native `0.81.5`, React `19.1.0`, TypeScript `~5.9.2`, Expo Router `~6.0.24` (`typedRoutes` activo), Zustand `^5.0.13`, Axios, Reanimated `~4.1.1`
 - **Estructura monorepo:** `backend/` y `frontend/` en la raíz
 - **Memoria persistente:** Engram (proyecto `circle`)
+- **Repositorio remoto:** `https://github.com/EvoDev-Team/Contacta-me-Mobile.git` (rama `main`; en EvoDev el repo se llama `Contacta-me-Mobile` aunque el proyecto es Circle)
 
 ## Arquitectura
 
@@ -101,6 +102,7 @@ La seguridad real vive en el backend (`backend/auth/dependencies.py`):
 - **Manejo de errores:** el frontend extrae `error.response.data.detail` de los errores de FastAPI
 - **Autorización:** la seguridad real vive en el backend (dependencias que devuelven 403); el frontend solo oculta acciones según el rol
 - **Soluciones soportadas:** usar `utils/soluciones.ts` (`esRutaSoportada`, `formatearHerramientasInstaladas`) al construir el radial o el store; no mapear todas las soluciones instaladas sin filtrar
+- **Citas y catálogo:** `CitaCreate.id_servicio_disponible` es un `Servicios_Disponibles.id` (no `Servicios_Productos.id`) y debe pertenecer a la sucursal de la cita; el costo se obtiene vía `ServicioDisponible.servicio_producto.costo`. El dropdown `GET /api/agenda/negocios/{id_negocio}/servicios?id_sucursal=...` devuelve esos ids filtrados por sucursal y `tipo_producto = 'servicio'`
 - **Warnings RN:** no llamar a `setLayoutAnimationEnabledExperimental` (no-op en New Architecture); importar `SafeAreaView` desde `react-native-safe-area-context`, no desde `react-native`
 
 ## Ejecución del Proyecto
@@ -199,7 +201,7 @@ La paleta completa con todas las tonalidades (lime, emerald, sky, tan, lavender,
 - **Seguridad de usuarios**: `GET/POST /api/usuarios/` solo admin; `POST` hashea la contraseña y no permite setear `es_admin_sistema`.
 - **Roles, seguridad real y panel admin**: dependencias de autorización en backend (`requiere_rol`, `requiere_acceso_negocio`, `requiere_admin` → 401/403), protección de `negocios`, `agenda`, `lealtad`, `GET /api/usuarios/`, nuevos endpoints `/api/admin/negocios` y `/api/admin/usuarios`, dashboard resuelto para empleado/admin, seed "Tienda de Administrador", frontend reorganizado en `(auth)`, `(consumidor)`, `(negocio)`, `(admin)` con guards, `puede(rol, accion)`, persistencia SecureStore, `/biblioteca-ui`, CRUD de herramientas admin y correcciones DBML/modelos (`CheckConstraint` de arco exclusivo, not null, nombres, estados de citas en minúsculas).
 - **Lealtad v2**: ofertas NxN multi-producto/multi-sucursal, publicaciones, comentarios con arco exclusivo, reacciones, canje QR con premios, configuración wallet con productos estrella, soft delete de ofertas, vigencia de puntos.
-- **Agenda**: citas, detección de empalmes, vinculación de consumidores y servicios.
+- **Agenda**: citas, detección de empalmes, vinculación de consumidores y servicios. `CrearCita` envía `id_sucursal` y el id real de `ServicioDisponible`; `crear_cita` valida que el servicio exista, sea tipo `servicio` y pertenezca a la sucursal, y congela el costo real en `CitaServicio.costo_actual`. Relaciones `ServicioProducto.servicios_disponibles` ↔ `ServicioDisponible.servicio_producto` en `catalogo/models.py`.
 - **Correcciones UI frontend**: fondo visible en Agenda/Lealtad (nested stacks transparentes), botones de volver en soluciones/configuraciones/biblioteca-ui, filtro de soluciones soportadas (`utils/soluciones.ts`, oculta Catálogo del radial), eliminación de warnings de `LayoutAnimation` y `SafeAreaView`.
 - **Módulo consumidor**: backend (`consumidor/`) y pantallas (feed, búsqueda, detalle de negocio/oferta/publicación); `mapa` y `perfil` son placeholders.
 - **Catálogo y Finanzas**: solo modelos (sin endpoints).
@@ -217,6 +219,7 @@ La paleta completa con todas las tonalidades (lime, emerald, sky, tan, lavender,
 - **Sin tests automatizados** en el repo.
 - **Logout local**: borra tokens del SecureStore pero no hay revocación server-side del refresh token.
 - **Regeneración de rutas tipadas**: tras cambiar archivos en `frontend/app/` ejecutar `npx expo start` (o regenerar `.expo/types/router.d.ts`) antes de `npx tsc --noEmit`.
+- **Logs `GET /health 404`**: no vienen de Circle; OpenCode (`opencode.exe serve --service`) sondea proveedores locales con `/health` en `127.0.0.1:8000` (vLLM), `1234` (LM Studio) y `11434` (Ollama). Como el backend de Circle usa 8000, aparece el 404. Se decidió no agregar `/health`; si molesta, mover el backend a otro puerto (p. ej. 8001/8100) actualizando `EjecucionCircle.py`, `apiClient.ts`, `frontend/.env.example` y docs.
 
 ## Notas Importantes
 
