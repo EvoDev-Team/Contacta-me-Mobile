@@ -88,3 +88,4 @@ juan@gmail.com
 http://localhost:4200
 
 ______________________________________________________________________
+.\backend\venv\Scripts\python.exe EjecucionCircle.py

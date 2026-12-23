@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Alert, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { router, Redirect, Href, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -8,37 +8,12 @@ import { BannerTemp } from '../../components/Catalogo/BannerTemp';
 import { useAuthStore } from '../../store/useAuthStore';
 import { puede } from '../../utils/roles';
 import { solucionesService } from '../../features/soluciones/solucionesService';
-
-type RutaSolucion = '/agenda' | '/lealtad';
-
-const UI_SOLUCIONES: Record<RutaSolucion, {
-  iconName: string;
-  watermarkIconName: string;
-  gradientColors: readonly [string, string, ...string[]];
-  shadowColor: string;
-  descripcion: string;
-  icono: string;
-}> = {
-  '/agenda': {
-    iconName: 'calendar',
-    watermarkIconName: 'calendar-outline',
-    gradientColors: ['#1e3a8a', '#3b82f6', '#00d4ff'],
-    shadowColor: '#3b82f6',
-    descripcion: 'Gestión inteligente de citas y reservas en tiempo real.',
-    icono: 'calendar',
-  },
-  '/lealtad': {
-    iconName: 'star',
-    watermarkIconName: 'star-outline',
-    gradientColors: ['#4c1d95', '#8b5cf6', '#d946ef'],
-    shadowColor: '#8b5cf6',
-    descripcion: 'Fideliza a tus clientes con puntos, sellos y ofertas dinámicas.',
-    icono: 'star',
-  },
-};
-
-const esRutaConocida = (ruta: string | null | undefined): ruta is RutaSolucion =>
-  ruta === '/agenda' || ruta === '/lealtad';
+import {
+  SOLUCIONES_UI,
+  esRutaSoportada,
+  formatearHerramientasInstaladas,
+  RutaSolucion,
+} from '../../utils/soluciones';
 
 interface TarjetaSolucion {
   id: number;
@@ -89,8 +64,8 @@ export default function SolucionesScreen() {
 
       const tarjetasCatalogo = (catalogoData as SolucionCatalogo[]).reduce<TarjetaSolucion[]>((acc, solucion) => {
         const ruta = solucion.ruta_frontend;
-        if (!esRutaConocida(ruta)) return acc;
-        const ui = UI_SOLUCIONES[ruta];
+        if (!esRutaSoportada(ruta)) return acc;
+        const ui = SOLUCIONES_UI[ruta];
         acc.push({
           id: solucion.id,
           nombre: solucion.nombre,
@@ -105,20 +80,8 @@ export default function SolucionesScreen() {
         return acc;
       }, []);
 
-      const herramientasFormateadas = solucionesDb.map((item: any) => {
-        const ruta = item.solucion.ruta_frontend || `/${item.solucion.nombre.toLowerCase()}`;
-        const iconoAsignado = esRutaConocida(ruta) ? UI_SOLUCIONES[ruta].icono : 'apps-outline';
-
-        return {
-          id: item.solucion.id,
-          nombre: item.solucion.nombre,
-          ruta,
-          icono: iconoAsignado,
-        };
-      });
-
       setTarjetas(tarjetasCatalogo);
-      setHerramientas(herramientasFormateadas);
+      setHerramientas(formatearHerramientasInstaladas(solucionesDb));
       setInstaladas(solucionesDb.map((item: any) => item.solucion.id));
     } catch (error: any) {
       setTarjetas([]);
@@ -136,6 +99,11 @@ export default function SolucionesScreen() {
   if (!puede(rol, 'instalar_soluciones')) {
     return <Redirect href="/inicio" />;
   }
+
+  const volver = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/inicio');
+  };
 
   const handleStartInstall = (tarjeta: TarjetaSolucion) => {
     setSolucionEnProceso({
@@ -229,6 +197,9 @@ export default function SolucionesScreen() {
     <View style={styles.container}>
 
       <View style={styles.header}>
+        <TouchableOpacity onPress={volver} style={styles.backButton} activeOpacity={0.7}>
+          <Ionicons name="arrow-back" size={24} color="#1e293b" />
+        </TouchableOpacity>
         <Text style={styles.title}>Catálogo de Soluciones</Text>
         <Text style={styles.subtitle}>Potencia tu negocio con nuevas herramientas digitales de alto nivel.</Text>
       </View>
@@ -277,6 +248,7 @@ export default function SolucionesScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: 20, paddingTop: 50 },
   header: { marginBottom: 40, marginTop: 10 },
+  backButton: { alignSelf: 'flex-start', padding: 8, borderRadius: 12, backgroundColor: '#f1f5f9', marginBottom: 8 },
   title: { fontSize: 34, fontWeight: '800', color: '#0f172a', letterSpacing: 0.5, textShadowColor: 'rgba(0, 0, 0, 0.05)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4 },
   subtitle: { fontSize: 16, color: '#475569', marginTop: 10, lineHeight: 24, fontWeight: '400', letterSpacing: 0.3 },
   catalogContainer: { flex: 1, width: '100%' },

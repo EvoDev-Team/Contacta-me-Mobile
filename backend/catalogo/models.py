@@ -16,6 +16,7 @@ Tablas exactas contenidas en este archivo:
 """
 
 from sqlalchemy import Column, Integer, String, ForeignKey, Numeric, DateTime
+from sqlalchemy.orm import relationship
 from backend.core.database import Base
 
 
@@ -40,6 +41,8 @@ class ServicioProducto(Base):
     costo = Column(Numeric(10, 2), nullable=False)
     tipo_producto = Column(String, nullable=False) # 'servicio' o 'producto'
 
+    servicios_disponibles = relationship("ServicioDisponible", back_populates="servicio_producto")
+
 
 class ProcesoServicioProducto(Base):
     __tablename__ = "proceso_servicio_producto"
@@ -58,6 +61,8 @@ class ServicioDisponible(Base):
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     id_servicio_producto = Column(Integer, ForeignKey("servicios_productos.id"), nullable=False)
     id_sucursal = Column(Integer, ForeignKey("sucursales.id"), nullable=False)
+
+    servicio_producto = relationship("ServicioProducto", back_populates="servicios_disponibles")
 
 """
 ===============================================================================

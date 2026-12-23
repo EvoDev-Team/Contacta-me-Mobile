@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 from datetime import datetime
 
 from backend.core.database import get_db
@@ -89,21 +89,38 @@ def buscar_usuarios_por_texto(db: Session, query: str):
 @router.get("/negocios/{id_negocio}/servicios", response_model=List[agenda_schemas.ServicioDropdownResponse])
 def obtener_servicios_dropdown(
     id_negocio: int,
+    id_sucursal: Optional[int] = None,
     db: Session = Depends(get_db),
     usuario: usuarios_models.Usuario = Depends(requiere_acceso_negocio(ROLES_OPERACION)),
 ):
-    sucursales = db.query(negocios_models.Sucursal.id).filter(negocios_models.Sucursal.id_negocio == id_negocio).all()
-    ids_suc = [s[0] for s in sucursales]
+    if id_sucursal is not None:
+        sucursal = db.query(negocios_models.Sucursal).filter(
+            negocios_models.Sucursal.id == id_sucursal,
+            negocios_models.Sucursal.id_negocio == id_negocio
+        ).first()
+        if not sucursal:
+            raise HTTPException(status_code=400, detail="La sucursal no pertenece a este negocio.")
 
-    disponibles = db.query(catalogo_models.ServicioDisponible).filter(catalogo_models.ServicioDisponible.id_sucursal.in_(ids_suc)).all()
-    ids_prod = [d.id_servicio_producto for d in disponibles]
-
-    servicios = db.query(catalogo_models.ServicioProducto).filter(
-        catalogo_models.ServicioProducto.id.in_(ids_prod),
+    query = db.query(
+        catalogo_models.ServicioDisponible,
+        catalogo_models.ServicioProducto
+    ).join(
+        catalogo_models.ServicioProducto,
+        catalogo_models.ServicioDisponible.id_servicio_producto == catalogo_models.ServicioProducto.id
+    ).join(
+        negocios_models.Sucursal,
+        catalogo_models.ServicioDisponible.id_sucursal == negocios_models.Sucursal.id
+    ).filter(
+        negocios_models.Sucursal.id_negocio == id_negocio,
         catalogo_models.ServicioProducto.tipo_producto == 'servicio'
-    ).all()
+    )
 
-    return [{"id": s.id, "nombre": s.nombre, "costo": s.costo} for s in servicios]
+    if id_sucursal is not None:
+        query = query.filter(catalogo_models.ServicioDisponible.id_sucursal == id_sucursal)
+
+    disponibles = query.order_by(catalogo_models.ServicioDisponible.id).all()
+
+    return [{"id": disp.id, "nombre": prod.nombre, "costo": prod.costo} for disp, prod in disponibles]
 
 
 @router.get("/negocios/{id_negocio}/citas", response_model=List[agenda_schemas.CitaResponse])
@@ -135,6 +152,19 @@ def crear_cita(
     if not sucursal:
         raise HTTPException(status_code=400, detail="La sucursal no pertenece a este negocio.")
 
+    servicio_disp = None
+    costo = None
+    if cita.id_servicio_disponible is not None:
+        servicio_disp = db.query(catalogo_models.ServicioDisponible).filter(
+            catalogo_models.ServicioDisponible.id == cita.id_servicio_disponible,
+            catalogo_models.ServicioDisponible.id_sucursal == cita.id_sucursal
+        ).first()
+        if not servicio_disp:
+            raise HTTPException(status_code=400, detail="El servicio seleccionado no está disponible en esta sucursal.")
+        if servicio_disp.servicio_producto.tipo_producto != 'servicio':
+            raise HTTPException(status_code=400, detail="El servicio seleccionado no es un servicio válido.")
+        costo = servicio_disp.servicio_producto.costo
+
     validar_empalme_citas(db, cita.id_sucursal, cita.fecha_hora_inicio, cita.fecha_hora_fin)
 
     datos_cita = cita.model_dump(exclude={"id_servicio_disponible", "id_usuario_consumidor"})
@@ -142,11 +172,7 @@ def crear_cita(
     db.add(nueva_cita)
     db.flush()
 
-    if cita.id_servicio_disponible:
-        servicio_disp = db.query(catalogo_models.ServicioDisponible).filter(
-            catalogo_models.ServicioDisponible.id == cita.id_servicio_disponible
-        ).first()
-        costo = servicio_disp.servicio_producto.costo if servicio_disp else 0
+    if servicio_disp is not None:
         db.add(agenda_models.CitaServicio(
             id_cita=nueva_cita.id,
             id_servicio_disponible=cita.id_servicio_disponible,

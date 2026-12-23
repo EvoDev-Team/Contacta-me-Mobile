@@ -39,9 +39,11 @@ export const agendaService = {
     }
   },
 
-  obtenerServiciosNegocio: async (id_negocio: number) => {
+  obtenerServiciosNegocio: async (id_negocio: number, id_sucursal?: number | null) => {
     try {
-      const response = await apiClient.get(`/agenda/negocios/${id_negocio}/servicios`);
+      const response = await apiClient.get(`/agenda/negocios/${id_negocio}/servicios`, {
+        params: id_sucursal !== undefined && id_sucursal !== null ? { id_sucursal } : undefined,
+      });
       return response.data;
     } catch (error: any) {
       console.log("No se pudieron cargar los servicios", error);

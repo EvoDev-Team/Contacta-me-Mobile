@@ -8,6 +8,7 @@ import { ButtonCleanUI } from '../../../ui/Button';
 import AdminHeader from '../../../components/Admin/AdminHeader';
 import { useAuthStore } from '../../../store/useAuthStore';
 import { solucionesService } from '../../../features/soluciones/solucionesService';
+import { esRutaSoportada } from '../../../utils/soluciones';
 
 interface SolucionCatalogo {
   id: number;
@@ -92,7 +93,7 @@ export default function AdminHerramientasScreen() {
   };
 
   const puedeAbrir = (solucion: SolucionCatalogo): boolean => {
-    return solucion.ruta_frontend === '/agenda' || solucion.ruta_frontend === '/lealtad';
+    return esRutaSoportada(solucion.ruta_frontend);
   };
 
   return (

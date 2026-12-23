@@ -10,11 +10,12 @@ import { BuscadorUsuarios } from '../../ui/BuscadorUsuarios';
 interface CrearCitaProps {
   visible: boolean;
   negocioId: number | null; 
+  sucursalId: number | null;
   onClose: () => void;
   onSave: (datos: any) => void;
 }
 
-export const CrearCita = ({ visible, negocioId, onClose, onSave }: CrearCitaProps) => {
+export const CrearCita = ({ visible, negocioId, sucursalId, onClose, onSave }: CrearCitaProps) => {
   const [tipo, setTipo] = useState<'cita' | 'evento'>('cita');
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
@@ -39,12 +40,13 @@ export const CrearCita = ({ visible, negocioId, onClose, onSave }: CrearCitaProp
 
   useEffect(() => {
     if (visible && negocioId) {
-      agendaService.obtenerServiciosNegocio(negocioId).then(data => {
+      agendaService.obtenerServiciosNegocio(negocioId, sucursalId ?? 1).then(data => {
         setServicios(data);
-        if (data.length > 0) setIdServicioSeleccionado(data[0].id); 
+        if (data.length > 0) setIdServicioSeleccionado(data[0].id);
+        else setIdServicioSeleccionado(null);
       });
     }
-  }, [visible, negocioId]);
+  }, [visible, negocioId, sucursalId]);
 
   const getLocalISOString = (date: Date) => {
     const pad = (n: number) => n.toString().padStart(2, '0');

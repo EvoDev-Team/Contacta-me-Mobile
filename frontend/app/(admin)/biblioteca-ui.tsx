@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput } from 'react-native';
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 
 import { FondoManager, TipoFondo } from '../../ui/Fondo';
 import { RadialMenu, RadialMenuHome } from '../../ui/RadialMenu';
@@ -26,6 +27,11 @@ export default function BibliotecaUI() {
 
   const handleGoToPanelAdmin = () => {
     router.replace('/admin');
+  };
+
+  const volver = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/admin');
   };
 
   // 🌟 Ciclador de Fondos
@@ -55,7 +61,13 @@ export default function BibliotecaUI() {
   return (
     <FondoManager tipoFondo={backgroundType}>
       <ScrollView contentContainerStyle={styles.scrollContainer}>
-        
+
+        <View style={styles.topBar}>
+          <TouchableOpacity onPress={volver} style={styles.backButton} activeOpacity={0.7}>
+            <Ionicons name="arrow-back" size={24} color={mainTitleColor} />
+          </TouchableOpacity>
+        </View>
+
         <Text style={[styles.title, { color: mainTitleColor }]}>Sandbox | Biblioteca UI</Text>
         
         {/* ========================================================
@@ -174,6 +186,8 @@ export default function BibliotecaUI() {
 
 const styles = StyleSheet.create({
   scrollContainer: { flexGrow: 1, alignItems: 'center', paddingVertical: 40 },
+  topBar: { width: '90%', alignItems: 'flex-start', marginBottom: 4 },
+  backButton: { padding: 8, borderRadius: 12, backgroundColor: 'rgba(255, 255, 255, 0.08)' },
   title: { fontSize: 22, fontWeight: 'bold', marginBottom: 20, marginTop: 20 },
   accordionArea: { width: '90%', marginBottom: 15 },
   gridArea_Internal: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', marginTop: 15, paddingBottom: 15 },

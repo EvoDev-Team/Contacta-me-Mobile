@@ -6,6 +6,7 @@ import { RadialMenuHome } from '../../ui/RadialMenu';
 import { useAuthStore } from '../../store/useAuthStore';
 import { homeService } from '../../features/home/homeService';
 import { solucionesService } from '../../features/soluciones/solucionesService';
+import { formatearHerramientasInstaladas } from '../../utils/soluciones';
 import { puede } from '../../utils/roles';
 
 export default function HomeNegocio() {
@@ -36,20 +37,7 @@ export default function HomeNegocio() {
         if (data.id_negocio) {
           const solucionesDb = await solucionesService.obtenerSoluciones(data.id_negocio);
 
-          const herramientasFormateadas = solucionesDb.map((item: any) => {
-            let iconoAsignado = 'apps-outline';
-            if (item.solucion.nombre.toLowerCase() === 'agenda') iconoAsignado = 'calendar';
-            if (item.solucion.nombre.toLowerCase() === 'lealtad') iconoAsignado = 'star';
-
-            return {
-              id: item.solucion.id,
-              nombre: item.solucion.nombre,
-              ruta: item.solucion.ruta_frontend || `/${item.solucion.nombre.toLowerCase()}`,
-              icono: iconoAsignado
-            };
-          });
-
-          setHerramientas(herramientasFormateadas);
+          setHerramientas(formatearHerramientasInstaladas(solucionesDb));
         }
 
       } catch (error) {

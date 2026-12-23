@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, LayoutAnimation, Platform, UIManager, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, LayoutAnimation, Alert } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -11,10 +11,6 @@ import { InfoConsumidor } from '../../../components/Agenda/InfoConsumidor';
 
 import { useAuthStore } from '../../../store/useAuthStore';
 import { agendaService } from '../../../features/agenda/agendaService';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 export default function AgendaIndex() {
   const { negocioId, sucursalId } = useAuthStore();
@@ -348,6 +344,7 @@ export default function AgendaIndex() {
         <CrearCita 
           visible={isModalVisible} 
           negocioId={negocioId}
+          sucursalId={sucursalId}
           onClose={() => setIsModalVisible(false)} 
           onSave={handleGuardarCita} 
         />

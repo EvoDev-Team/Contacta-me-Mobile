@@ -62,7 +62,7 @@ La seguridad real vive en el backend (`backend/auth/dependencies.py`):
 | **Servicios** | `frontend/features/` | Lógica HTTP pura: `admin/`, `agenda/`, `auth/`, `consumidor/`, `home/`, `lealtad/`, `soluciones/` |
 | **UI Library** | `frontend/ui/` | Átomos: Button (5 estilos), RadialMenu, Fondo, DropdownButton, Icons, BuscadorUsuarios (stubs `Input/` y `BottomTabs/` eliminados) |
 | **Store** | `frontend/store/useAuthStore.ts` | Estado global Zustand: `token`, `refreshToken`, `userName`, `rol`, `negocioName`, `sucursalName`, `negocioId`, `sucursalId`, `herramientasActivas`, `sesionHidratada` + persistencia con `expo-secure-store` (`sessionStorage.ts`) |
-| **Helpers** | `frontend/utils/roles.ts` | `homePorRol`, `puede(rol, accion)` (UX) y tipos de rol |
+| **Helpers** | `frontend/utils/` | `roles.ts`: `homePorRol`, `puede(rol, accion)` (UX) y tipos de rol. `soluciones.ts`: `RutaSolucion`, `SOLUCIONES_UI`, `esRutaSoportada`, `formatearHerramientasInstaladas` (filtra soluciones por ruta soportada) |
 | **API Client** | `frontend/api/apiClient.ts` | Axios con `baseURL` desde `EXPO_PUBLIC_API_URL` (fallback `http://10.0.2.2:8000/api/` para emulador Android; ver `frontend/.env.example`), barra final normalizada, usado también en el refresh; cola de refresh en 401 que actualiza tokens persistidos |
 | **Constantes** | `frontend/constants/theme.ts` | Tokens de color y fuentes |
 | **Animaciones** | `frontend/animations/` | `loginAnimation` |
@@ -77,6 +77,8 @@ La seguridad real vive en el backend (`backend/auth/dependencies.py`):
 - Admin guarda `negocioId`, `negocioName`, `sucursalId`, `sucursalName` en Zustand y puede operar `/agenda` y `/lealtad` del negocio elegido.
 - URLs `/agenda` y `/lealtad` se conservan; `/sandbox` y `/vistaUnUI` eliminados.
 - `/soluciones` (dueño): carga catálogo + instaladas del backend; tarjetas derivadas del catálogo por `ruta_frontend` (`/agenda`, `/lealtad`) con ids reales (sin ids hardcodeados); instala y desinstala con confirmación. `ConfigNegocio` ya no gestiona herramientas. `/admin/herramientas` hace lo mismo para admin.
+- Soluciones soportadas: solo `/agenda` y `/lealtad` (`utils/soluciones.ts`). El radial/store se arma con `formatearHerramientasInstaladas`, que ignora soluciones instaladas sin ruta soportada (p. ej. “Catálogo” `/catalogo`, aún sin pantalla). Al implementar una solución nueva: crear su ruta y agregarla a `SOLUCIONES_UI`.
+- Fondo: `FondoManager` es único por layout de grupo; los `Stack` anidados dentro de `(negocio)` (Agenda y Lealtad) usan `contentStyle: { backgroundColor: 'transparent' }` para no tapar el fondo. Pantallas fuera del radial (`/soluciones`, `/configuracion`, `/admin/configuracion`, `/biblioteca-ui`) incluyen flecha de volver con fallback a `/inicio` o `/admin`.
 - Sesión persistida en `expo-secure-store` y hidratada con splash antes de renderizar rutas (TTL efectivo: ventana deslizante de 7 días del refresh token).
 - Navegación tipada con `typedRoutes` (sin `as any` en rutas); `.expo/types/router.d.ts` se regenera al cambiar rutas.
 
@@ -98,6 +100,8 @@ La seguridad real vive en el backend (`backend/auth/dependencies.py`):
 - **DTOs:** schemas con herencia Base → Create/Response
 - **Manejo de errores:** el frontend extrae `error.response.data.detail` de los errores de FastAPI
 - **Autorización:** la seguridad real vive en el backend (dependencias que devuelven 403); el frontend solo oculta acciones según el rol
+- **Soluciones soportadas:** usar `utils/soluciones.ts` (`esRutaSoportada`, `formatearHerramientasInstaladas`) al construir el radial o el store; no mapear todas las soluciones instaladas sin filtrar
+- **Warnings RN:** no llamar a `setLayoutAnimationEnabledExperimental` (no-op en New Architecture); importar `SafeAreaView` desde `react-native-safe-area-context`, no desde `react-native`
 
 ## Ejecución del Proyecto
 
@@ -196,6 +200,7 @@ La paleta completa con todas las tonalidades (lime, emerald, sky, tan, lavender,
 - **Roles, seguridad real y panel admin**: dependencias de autorización en backend (`requiere_rol`, `requiere_acceso_negocio`, `requiere_admin` → 401/403), protección de `negocios`, `agenda`, `lealtad`, `GET /api/usuarios/`, nuevos endpoints `/api/admin/negocios` y `/api/admin/usuarios`, dashboard resuelto para empleado/admin, seed "Tienda de Administrador", frontend reorganizado en `(auth)`, `(consumidor)`, `(negocio)`, `(admin)` con guards, `puede(rol, accion)`, persistencia SecureStore, `/biblioteca-ui`, CRUD de herramientas admin y correcciones DBML/modelos (`CheckConstraint` de arco exclusivo, not null, nombres, estados de citas en minúsculas).
 - **Lealtad v2**: ofertas NxN multi-producto/multi-sucursal, publicaciones, comentarios con arco exclusivo, reacciones, canje QR con premios, configuración wallet con productos estrella, soft delete de ofertas, vigencia de puntos.
 - **Agenda**: citas, detección de empalmes, vinculación de consumidores y servicios.
+- **Correcciones UI frontend**: fondo visible en Agenda/Lealtad (nested stacks transparentes), botones de volver en soluciones/configuraciones/biblioteca-ui, filtro de soluciones soportadas (`utils/soluciones.ts`, oculta Catálogo del radial), eliminación de warnings de `LayoutAnimation` y `SafeAreaView`.
 - **Módulo consumidor**: backend (`consumidor/`) y pantallas (feed, búsqueda, detalle de negocio/oferta/publicación); `mapa` y `perfil` son placeholders.
 - **Catálogo y Finanzas**: solo modelos (sin endpoints).
 - Historial detallado de cambios: git y `.opencode/plans/`.

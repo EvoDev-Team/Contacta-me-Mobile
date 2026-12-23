@@ -4,19 +4,11 @@ import {
   Text, 
   TouchableOpacity, 
   Animated, 
-  LayoutAnimation, 
-  Platform, 
-  UIManager 
+  LayoutAnimation
 } from 'react-native';
 // 🌟 Importamos nuestra flecha desde la biblioteca centralizada
 import { IconChevronDown } from '../Icons'; 
 import { styles } from './styles';
-
-if (Platform.OS === 'android') {
-  if (UIManager.setLayoutAnimationEnabledExperimental) {
-    UIManager.setLayoutAnimationEnabledExperimental(true);
-  }
-}
 
 interface DropdownButtonProps {
   title: string;
